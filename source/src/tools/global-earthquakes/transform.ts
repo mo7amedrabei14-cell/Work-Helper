@@ -292,8 +292,9 @@ function depthOutput(value: unknown): string {
 export function classifyMagnitude(magnitude: number): string {
   if (magnitude >= 4 && magnitude < 5) return '4 ≥ 5';
   if (Math.abs(magnitude - 5) < 1e-9) return 'Up To 5 Mg';
-  if (magnitude > 5) return 'أكبر من 5 Mg';
-  return 'أقل من 4';
+  // The examples only define the 4.x band and exactly 5.0. Do not invent
+  // categories for magnitudes outside those confirmed cases.
+  return 'غير محدد';
 }
 
 export function transformEarthquakes(rows: unknown[][], mapping: EarthquakeMapping): EarthquakeResult {
