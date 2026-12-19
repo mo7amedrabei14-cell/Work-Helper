@@ -19,6 +19,7 @@ export interface Result {
 
 export const OUTPUT_COLUMNS = [
   { header: 'كود الغرفة', key: 'room', width: 20 },
+  { header: '', key: 'separator', width: 4 },
   { header: 'نوع الخدمة', key: 'service', width: 22 },
   { header: 'عدد المستفيدين', key: 'count', width: 14 },
   { header: 'اسم المهمة', key: 'name', width: 58 },
@@ -32,7 +33,8 @@ export const OUTPUT_COLUMNS = [
  * with an empty service and beneficiary-count cell.
  *
  * Task code and mission name are copied as-is; the date is normalised to
- * dd/mm/yyyy.
+ * dd/mm/yyyy. The intentionally blank second output column is retained to
+ * match the target workbook layout.
  */
 export function transform(rows: unknown[][], mapping: Mapping): Result {
   const out: OutRow[] = [];
@@ -104,6 +106,6 @@ export function transform(rows: unknown[][], mapping: Mapping): Result {
 export function toMatrix(result: Result): (string | number)[][] {
   return [
     OUTPUT_COLUMNS.map((c) => c.header),
-    ...result.rows.map((r) => [r.room, r.service, r.count, r.name, r.date]),
+    ...result.rows.map((r) => [r.room, '', r.service, r.count, r.name, r.date]),
   ];
 }

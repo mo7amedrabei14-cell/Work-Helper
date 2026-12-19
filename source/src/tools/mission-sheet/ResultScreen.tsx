@@ -51,10 +51,7 @@ export default function ResultScreen({ data, onReset }: Props) {
   };
 
   const copy = async () => {
-    const lines = [OUTPUT_COLUMNS.map((c) => c.header).join('\t')];
-    for (const row of result.rows) {
-      lines.push([row.room, row.service, row.count, row.name, row.date].join('\t'));
-    }
+    const lines = toMatrix(result).map((row) => row.map((cell) => String(cell ?? '')).join('\t'));
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
@@ -107,6 +104,7 @@ export default function ResultScreen({ data, onReset }: Props) {
         <table>
           <colgroup>
             <col style={{ width: 150 }} />
+            <col style={{ width: 28 }} />
             <col style={{ width: 150 }} />
             <col style={{ width: 110 }} />
             <col />
@@ -123,6 +121,7 @@ export default function ResultScreen({ data, onReset }: Props) {
             {preview.map((row, i) => (
               <tr key={i}>
                 <td className="code num"><bdi>{row.room}</bdi></td>
+                <td className="reserved" aria-hidden="true"></td>
                 <td className="svc">{row.service}</td>
                 <td className="cnt num">{row.count}</td>
                 <td className="name">{row.name}</td>

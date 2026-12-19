@@ -16,6 +16,11 @@ async function main() {
   assert.equal(result.total, 177, 'beneficiary totals should be preserved');
   assert.equal(result.rows.length, 12, 'each service should become a separate row');
 
+  const matrix = toMatrix(result);
+  assert.equal(OUTPUT_COLUMNS.length, 6, 'output must preserve the six-column target layout');
+  assert.equal(matrix[1].length, 6);
+  assert.equal(matrix[1][1], '', 'the second output column must remain intentionally blank');
+
   // Choose Beneficiary even when other tabs appear before it.
   const chosen = findSheetByName(
     [
@@ -28,7 +33,7 @@ async function main() {
   assert.equal(chosen?.name, ' beneficiary ', 'Beneficiary tab matching should ignore case and spaces');
 
   // A mission with no populated services must still appear once with blank
-  // service and beneficiary count cells.
+  // service and beneficiary-count cells.
   const withEmptyMission = [
     ...SAMPLE_ROWS,
     ['13925-1175', '13/10/2023', 'مهمة بدون مستفيدين', null, null, null, null],

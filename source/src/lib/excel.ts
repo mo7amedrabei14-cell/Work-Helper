@@ -51,7 +51,7 @@ export interface WriteOptions {
 export async function buildWorkbook({ sheetName, columns, matrix }: Omit<WriteOptions, 'fileName'>) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'أدوات المهام';
+  wb.creator = 'Work Helper · Mohamed Rabea';
   wb.created = new Date();
 
   const ws = wb.addWorksheet(sheetName.slice(0, 31) || 'المعالجة', {
@@ -62,18 +62,18 @@ export async function buildWorkbook({ sheetName, columns, matrix }: Omit<WriteOp
 
   const head = ws.getRow(1);
   head.height = 26;
-  head.font = { bold: true, size: 11, name: 'Calibri', color: { argb: 'FF0F1418' } };
-  head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF2ED' } };
+  head.font = { bold: true, size: 11, name: 'Calibri', color: { argb: 'FF17221F' } };
+  head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F3EE' } };
   head.alignment = { vertical: 'middle', horizontal: 'right' };
   head.eachCell((cell) => {
-    cell.border = { bottom: { style: 'thin', color: { argb: 'FFD5DCD8' } } };
+    cell.border = { bottom: { style: 'thin', color: { argb: 'FFD5E0D9' } } };
   });
 
   for (let i = 1; i < matrix.length; i++) {
     const row = ws.addRow(matrix[i] as (string | number)[]);
     row.height = 20;
     row.alignment = { vertical: 'middle', horizontal: 'right' };
-    row.getCell(3).numFmt = '0';
+    row.getCell(4).numFmt = '0';
     row.eachCell((cell) => {
       cell.border = { bottom: { style: 'hair', color: { argb: 'FFEDEFEE' } } };
       cell.font = { size: 11, name: 'Calibri' };
