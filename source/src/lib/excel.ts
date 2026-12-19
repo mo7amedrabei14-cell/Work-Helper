@@ -45,10 +45,17 @@ export interface WriteOptions {
   columns: readonly { header: string; key: string; width: number }[];
   matrix: (string | number)[][];
   fileName: string;
+  /** ExcelJS number formats keyed by 1-based column index. */
+  numberFormats?: Record<number, string>;
 }
 
 /** Builds the styled, right-to-left workbook. Split out so it can be tested. */
-export async function buildWorkbook({ sheetName, columns, matrix }: Omit<WriteOptions, 'fileName'>) {
+export async function buildWorkbook({
+  sheetName,
+  columns,
+  matrix,
+  numberFormats,
+}: Omit<WriteOptions, 'fileName'>) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Work Helper · Mohamed Rabea';
@@ -73,7 +80,11 @@ export async function buildWorkbook({ sheetName, columns, matrix }: Omit<WriteOp
     const row = ws.addRow(matrix[i] as (string | number)[]);
     row.height = 20;
     row.alignment = { vertical: 'middle', horizontal: 'right' };
-    row.getCell(4).numFmt = '0';
+    // Preserve the existing whole-number beneficiary count format by default.
+    row.getCell(4).numFmt = numberFormats?.[4] ?? '0';
+    for (const [column, format] of Object.entries(numberFormats ?? {})) {
+      row.getCell(Number(column)).numFmt = format;
+    }
     row.eachCell((cell) => {
       cell.border = { bottom: { style: 'hair', color: { argb: 'FFEDEFEE' } } };
       cell.font = { size: 11, name: 'Calibri' };
