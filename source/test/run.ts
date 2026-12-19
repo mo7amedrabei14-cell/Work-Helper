@@ -12,6 +12,7 @@ import {
   toMatrix as earthquakeToMatrix,
   EARTHQUAKE_NUMBER_FORMATS,
 } from '../src/tools/global-earthquakes/transform';
+import { LOCATION_MAPPING_COUNT, resolveLocation } from '../src/tools/global-earthquakes/country-map';
 
 async function main() {
   const detection = detect(SAMPLE_ROWS);
@@ -135,6 +136,29 @@ async function main() {
   assert.equal(earthquakeSheet?.getCell('D2').numFmt, '0.##');
   assert.equal(earthquakeSheet?.getCell('I2').numFmt, '0.000');
   assert.equal(earthquakeSheet?.getCell('J2').numFmt, '0.000');
+
+
+  // The location resolver must prefer complete, longer region names over a
+  // shorter country/area token contained inside them.
+  assert.ok(LOCATION_MAPPING_COUNT > 200, 'the supplied location dictionary should be broadly populated');
+  assert.equal(resolveLocation('CÔTE D\'IVOIRE REGION'), 'ساحل العاج');
+  assert.equal(resolveLocation('CONGO, THE DEMOCRATIC REPUBLIC OF THE'), 'الكونغو - كينشاسا');
+  assert.equal(resolveLocation('UNITED STATES MINOR OUTLYING ISLANDS'), 'جزر الولايات المتحدة النائية');
+  assert.equal(resolveLocation('SOUTH SANDWICH ISLANDS REGION'), 'المحيط الاطلسي');
+  assert.equal(resolveLocation('EASTERN XIZANG'), 'الصين');
+
+  // Excel date serials may contain a fractional time. The date column must
+  // keep the calendar day, not round into the following day.
+  const serialDate = (Date.UTC(2026, 11, 14) - Date.UTC(1899, 11, 30)) / 86400000 + 0.75;
+  const serialRows: unknown[][] = [
+    parsedEarthquakes[0],
+    [serialDate, 0.5, 12.25, 45.5, 'FIJI REGION', 12, 'mb', 4.8, 'SERIAL-1'],
+  ];
+  const serialDetection = detectEarthquakeHeaders(serialRows);
+  assert.ok(serialDetection.mapping);
+  const serialResult = transformEarthquakes(serialRows, serialDetection.mapping!);
+  assert.equal(serialResult.rows[0].date, '2026/12/14');
+  assert.equal(serialResult.rows[0].time, '12:00:00');
 
   console.log('All transformation checks passed.');
   console.log('tasks:', result.tasks, 'services:', result.services, 'total:', result.total);
