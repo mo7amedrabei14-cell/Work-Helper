@@ -701,3 +701,67 @@ td.name { color: #4B5A53; }
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ---------- global earthquakes ---------- */
+.earthquake-source {
+  margin-top: 10px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+}
+.earthquake-alert {
+  margin-top: 17px;
+  padding: 18px 21px;
+  border: 1px solid rgba(166, 120, 37, .18);
+  border-radius: 17px;
+  background: rgba(255, 250, 238, .82);
+  color: #65512B;
+}
+.earthquake-alert h2 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.earthquake-alert p {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.earthquake-alert ul {
+  margin-top: 7px;
+  padding-inline-start: 19px;
+  font-size: 12px;
+  line-height: 1.9;
+}
+.earthquake-alert li bdi {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.earthquake-rule {
+  margin-top: 15px;
+  padding: 11px 14px;
+  border-inline-start: 3px solid rgba(23, 107, 88, .35);
+  border-radius: 9px;
+  background: rgba(255,255,255,.65);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.8;
+}
+.earthquake-table {
+  max-height: calc(100vh - 430px);
+}
+.earthquake-table table {
+  min-width: 1260px;
+}
+.earthquake-table td {
+  white-space: nowrap;
+}
+.earthquake-table td.earthquake-region {
+  white-space: normal;
+  min-width: 230px;
+  line-height: 1.5;
+}
+@media (max-width: 680px) {
+  .earthquake-table { max-height: none; }
+  .earthquake-alert { padding: 15px; }
+  .earthquake-rule { font-size: 10.5px; }
+}
