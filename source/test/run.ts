@@ -4,6 +4,14 @@ import { buildWorkbook, findSheetByName } from '../src/lib/excel';
 import { detect } from '../src/tools/mission-sheet/rules';
 import { OUTPUT_COLUMNS, toMatrix, transform } from '../src/tools/mission-sheet/transform';
 import { SAMPLE_ROWS } from '../src/tools/mission-sheet/sample';
+import {
+  detectEarthquakeHeaders,
+  parseDelimitedText,
+  transformEarthquakes,
+  OUTPUT_COLUMNS as EARTHQUAKE_COLUMNS,
+  toMatrix as earthquakeToMatrix,
+  EARTHQUAKE_NUMBER_FORMATS,
+} from '../src/tools/global-earthquakes/transform';
 
 async function main() {
   const detection = detect(SAMPLE_ROWS);
@@ -71,6 +79,62 @@ async function main() {
   assert.equal(noServiceResult.rows.length, 1);
   assert.equal(noServiceResult.rows[0].service, '');
   assert.equal(noServiceResult.rows[0].count, '');
+
+  // Global earthquake format: semicolon-delimited source, including a tab
+  // embedded in Region name, and Magnitude Type before the actual Magnitude.
+  const earthquakeText = [
+    'Date;Time (UTC);Latitude;Longitude;Region name;Depth;Magnitude Type;Magnitude;EqId;',
+    '2026-12-14;23:16:15;-18.134;-177.895;FIJI REGION;582;mb;4.5;2104492;',
+    '2026-12-14;21:54:23;51.626;176.547;"RAT ISLANDS\t ALEUTIAN ISLANDS";6;mb;4.6;2104441;',
+    '2026-12-14;21:18:20;46.850;143.300;SAKHALIN RUSSIA;10;mb;4.3;2104499;',
+    '2026-12-14;21:03:25;-28.571;74.178;MID-INDIAN RIDGE;10;mb;4.8;2104356;',
+    '2026-12-14;20:42:23;44.276;152.490;EAST OF KURIL ISLANDS;10;mb;4.5;2104352;',
+    '2026-12-14;19:37:06;37.410;71.980;TAJIKISTAN;150;mb;4.3;2104313;',
+    '2026-12-14;19:00:00;0;0;UNKNOWN VOLCANO;10;mb;5;2104000;',
+    'not-a-date;18:00:00;10;20;FIJI REGION;5;mb;4.2;2103999;',
+  ].join('\n');
+
+  const parsedEarthquakes = parseDelimitedText(earthquakeText);
+  const earthquakeDetection = detectEarthquakeHeaders(parsedEarthquakes);
+  assert.ok(earthquakeDetection.mapping, 'earthquake source headers should be detected');
+  const earthquakeResult = transformEarthquakes(parsedEarthquakes, earthquakeDetection.mapping!);
+
+  assert.equal(earthquakeResult.rows.length, 7, 'seven valid earthquake events should be transformed');
+  assert.equal(earthquakeResult.issues.length, 1, 'invalid source rows should be reported');
+  assert.equal(earthquakeResult.rows[0].date, '2026/12/14');
+  assert.equal(earthquakeResult.rows[0].month, 'ديسمبر');
+  assert.equal(earthquakeResult.rows[0].country, 'فيجي');
+  assert.equal(earthquakeResult.rows[0].magnitude, 4.5);
+  assert.equal(earthquakeResult.rows[0].depth, '582 KM');
+  assert.equal(earthquakeResult.rows[0].lon, -177.895, 'source longitude must become output lon');
+  assert.equal(earthquakeResult.rows[0].lat, -18.134, 'source latitude must become output lat');
+  assert.equal(earthquakeResult.rows[0].status, '4 ≥ 5');
+  assert.equal(earthquakeResult.rows[1].country, 'جزيرة', 'tab-separated words in region names should be normalised');
+  assert.equal(earthquakeResult.rows[2].country, 'روسيا');
+  assert.equal(earthquakeResult.rows[3].country, 'المحيط الهندي');
+  assert.equal(earthquakeResult.rows[5].country, 'طاجيكستان');
+  assert.equal(earthquakeResult.rows[6].country, 'غير محدد', 'unknown regions must never be assigned a guessed country');
+  assert.equal(earthquakeResult.rows[6].status, 'Up To 5 Mg');
+  assert.equal(earthquakeResult.unmappedRegions[0].region, 'UNKNOWN VOLCANO');
+  assert.equal(earthquakeResult.issues[0].rowNumber, 9);
+
+  const earthquakeMatrix = earthquakeToMatrix(earthquakeResult);
+  assert.equal(EARTHQUAKE_COLUMNS.length, 11, 'earthquake output must keep all 11 requested columns');
+  assert.equal(earthquakeMatrix[1].length, 11);
+  assert.equal(earthquakeMatrix[0][10], '6', 'the last requested column header must remain 6');
+  assert.equal(earthquakeMatrix[1][10], '', 'the last requested column must remain blank');
+
+  const earthquakeWorkbook = await buildWorkbook({
+    sheetName: 'الزلازل العالمية',
+    columns: EARTHQUAKE_COLUMNS,
+    matrix: earthquakeMatrix,
+    numberFormats: EARTHQUAKE_NUMBER_FORMATS,
+  });
+  const earthquakeSheet = earthquakeWorkbook.getWorksheet('الزلازل العالمية');
+  assert.equal(earthquakeSheet?.columnCount, 11, 'exported workbook must preserve all 11 columns');
+  assert.equal(earthquakeSheet?.getCell('D2').numFmt, '0.##');
+  assert.equal(earthquakeSheet?.getCell('I2').numFmt, '0.000');
+  assert.equal(earthquakeSheet?.getCell('J2').numFmt, '0.000');
 
   console.log('All transformation checks passed.');
   console.log('tasks:', result.tasks, 'services:', result.services, 'total:', result.total);
