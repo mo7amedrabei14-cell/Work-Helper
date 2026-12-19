@@ -124,7 +124,7 @@ export default function ResultScreen({ data, onReset }: Props) {
         <bdi>Type of Mag</bdi> محسوب من قيمة <bdi>mag</bdi>: أقل من 1 = <bdi>&lt;1</bdi>، ثم نطاقات <bdi>1:2</bdi> إلى <bdi>6:7</bdi>، و7 أو أكثر = <bdi>≥7</bdi>. القيمة الفارغة تترك التصنيف فارغًا. الوقت مأخوذ من <bdi>datetime</bdi> بتوقيت UTC.
       </p>
 
-      <div className="tablecard rise egypt-earthquake-table" dir="ltr">
+      <div className="tablecard rise egypt-earthquake-table" dir="rtl">
         <table>
           <colgroup>
             {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: column.width * 7 }} />)}
