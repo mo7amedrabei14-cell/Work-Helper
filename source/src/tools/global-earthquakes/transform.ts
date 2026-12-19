@@ -204,7 +204,7 @@ export async function readEarthquakeSource(file: File): Promise<EarthquakeSource
 
 function excelSerialToDate(serial: number): Date | null {
   if (!Number.isFinite(serial) || serial < 1 || serial > 2958465) return null;
-  const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 86400000);
+  const date = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
