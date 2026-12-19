@@ -130,7 +130,7 @@ export default function ResultScreen({ data, onReset }: Props) {
       )}
 
       <p className="earthquake-rule rise">
-        قاعدة الحالة المبدئية من أمثلتك: من 4 إلى أقل من 5 = <bdi>4 ≥ 5</bdi>، والقوة 5 بالضبط = <bdi>Up To 5 Mg</bdi>؛ أقل من 4 وأعلى من 5 لها وصف منفصل.
+        قاعدة الحالة من الأمثلة المتاحة فقط: من 4 إلى أقل من 5 = <bdi>4 ≥ 5</bdi>، والقوة 5 بالضبط = <bdi>Up To 5 Mg</bdi>؛ أقل من 4 أو أكبر من 5 تظهر «غير محدد» لحين تأكيد التصنيف الرسمي.
       </p>
 
       <div className="tablecard rise earthquake-table">
