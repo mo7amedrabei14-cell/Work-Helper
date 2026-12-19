@@ -783,7 +783,7 @@ td.name { color: #4B5A53; }
 }
 .egypt-earthquake-table table {
   min-width: 930px;
-  direction: ltr;
+  direction: rtl;
 }
 .egypt-earthquake-table th,
 .egypt-earthquake-table td {
