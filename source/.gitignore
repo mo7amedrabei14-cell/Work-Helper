@@ -1,0 +1,4 @@
+node_modules/
+dist/
+test/run.cjs
+.DS_Store
