@@ -3,23 +3,14 @@ import Rail from './Rail';
 import WelcomeIntro from './WelcomeIntro';
 import { TOOLS } from '../tools/registry';
 
-const INTRO_STORAGE_KEY = 'work-helper-intro-seen';
-
-function hasSeenIntro(): boolean {
-  try {
-    return sessionStorage.getItem(INTRO_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 function readHash(): string {
   const id = window.location.hash.replace(/^#\/?/, '');
   return TOOLS.some((tool) => tool.id === id) ? id : TOOLS[0].id;
 }
 
 export default function App() {
-  const [entered, setEntered] = useState<boolean>(hasSeenIntro);
+  // Start at the intro on every fresh page load, including browser refresh.
+  const [entered, setEntered] = useState(false);
   const [active, setActive] = useState<string>(readHash);
 
   useEffect(() => {
@@ -29,11 +20,6 @@ export default function App() {
   }, []);
 
   const finishIntro = () => {
-    try {
-      sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
-    } catch {
-      // The intro still works when browser storage is unavailable.
-    }
     setEntered(true);
   };
 
