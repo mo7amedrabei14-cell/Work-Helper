@@ -116,6 +116,11 @@ async function main() {
   assert.equal(earthquakeResult.rows[5].country, 'طاجيكستان');
   assert.equal(earthquakeResult.rows[6].country, 'غير محدد', 'unknown regions must never be assigned a guessed country');
   assert.equal(earthquakeResult.rows[6].status, 'Up To 5 Mg');
+
+  // Do not infer status labels outside the two magnitude cases present in
+  // the supplied template examples.
+  assert.equal((await import('../src/tools/global-earthquakes/transform')).classifyMagnitude(3.9), 'غير محدد');
+  assert.equal((await import('../src/tools/global-earthquakes/transform')).classifyMagnitude(5.1), 'غير محدد');
   assert.equal(earthquakeResult.unmappedRegions[0].region, 'UNKNOWN VOLCANO');
   assert.equal(earthquakeResult.issues[0].rowNumber, 9);
 
