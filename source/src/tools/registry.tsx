@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import MissionSheetTool from './mission-sheet/MissionSheetTool';
 import GlobalEarthquakesTool from './global-earthquakes/GlobalEarthquakesTool';
+import EgyptEarthquakesTool from './egypt-earthquakes/EgyptEarthquakesTool';
 
 export interface ToolManifest {
   id: string;
@@ -42,5 +43,12 @@ export const TOOLS: ToolManifest[] = [
     hint: 'تحويل بيانات الزلازل إلى التنسيق العربي',
     icon: EarthquakeIcon,
     component: GlobalEarthquakesTool,
+  },
+  {
+    id: 'egypt-earthquakes',
+    title: 'زلازل مصر',
+    hint: 'تحويل تصدير Athena إلى جدول الزلازل المحلي',
+    icon: EarthquakeIcon,
+    component: EgyptEarthquakesTool,
   },
 ];
