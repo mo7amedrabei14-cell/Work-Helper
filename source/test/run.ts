@@ -128,6 +128,22 @@ async function main() {
   assert.equal(earthquakeResult.rows[6].status, 'Up To 5 Mg');
   assert.equal(earthquakeResult.rows[0].extra, '');
 
+  // Global earthquake rows should be ordered by calendar date, oldest first.
+  const unsortedGlobalRows: unknown[][] = [
+    parsedEarthquakes[0],
+    ['2026-12-16', '01:00:00', '-18.134', '-177.895', 'FIJI REGION', '582', 'mb', '4.5', 'LATE'],
+    ['2026-12-13', '08:00:00', '-18.134', '-177.895', 'FIJI REGION', '582', 'mb', '4.5', 'EARLY'],
+    ['2026-12-14', '07:00:00', '-18.134', '-177.895', 'FIJI REGION', '582', 'mb', '4.5', 'MIDDLE'],
+  ];
+  const unsortedGlobalDetection = detectEarthquakeHeaders(unsortedGlobalRows);
+  assert.ok(unsortedGlobalDetection.mapping);
+  const sortedGlobalResult = transformEarthquakes(unsortedGlobalRows, unsortedGlobalDetection.mapping!);
+  assert.deepEqual(
+    sortedGlobalResult.rows.map((row) => row.date),
+    ['2026/12/13', '2026/12/14', '2026/12/16'],
+    'global earthquakes should be sorted from oldest date to newest'
+  );
+
   // Match the user's Excel formulas exactly, including strict > 5.9.
   assert.equal(classifyMagnitude(3.9), '4 ≥ 5');
   assert.equal(classifyMagnitude(4.99), '4 ≥ 5');
@@ -257,6 +273,26 @@ async function main() {
   const egyptDetection = detectEgyptEarthquakeHeaders(egyptAthenaRows);
   assert.ok(egyptDetection.mapping, 'Athena headers should be detected');
   const egyptResult = transformEgyptEarthquakes(egyptAthenaRows, egyptDetection.mapping!);
+  const unsortedEgyptRows: unknown[][] = [
+    egyptAthenaRows[0],
+    egyptAthenaRows[4],
+    egyptAthenaRows[3],
+    egyptAthenaRows[1],
+    egyptAthenaRows[2],
+  ];
+  const unsortedEgyptDetection = detectEgyptEarthquakeHeaders(unsortedEgyptRows);
+  assert.ok(unsortedEgyptDetection.mapping);
+  const sortedEgyptResult = transformEgyptEarthquakes(unsortedEgyptRows, unsortedEgyptDetection.mapping!);
+  assert.deepEqual(
+    sortedEgyptResult.rows.map((row) => row.date),
+    ['2026/12/15', '2026/12/15', '2026/12/15', '2026/12/16'],
+    'Egypt earthquakes should be sorted from oldest date to newest'
+  );
+  assert.equal(
+    sortedEgyptResult.rows[0].location,
+    '138.0 km W of Crete,Greece',
+    'rows on the same date should preserve their source order'
+  );
   assert.equal(egyptResult.rows.length, 4);
   assert.equal(egyptResult.issues.length, 0);
   assert.equal(egyptResult.rows[0].date, '2026/12/15');
