@@ -22,7 +22,7 @@ export interface EarthquakeRow {
   date: string;
   month: string;
   country: string;
-  magnitude: number;
+  magnitude: number | '';
   time: string;
   depth: string;
   region: string;
@@ -285,16 +285,18 @@ function depthOutput(value: unknown): string {
 }
 
 /**
- * This classification is inferred from the examples supplied with the request:
- * 4.0–4.9 => "4 ≥ 5", exactly 5.0 => "Up To 5 Mg".
- * Values outside those example buckets are labelled explicitly, not guessed.
+ * These are direct equivalents of the workbook formulas:
+ * =IF(D3="", "", IF(D3<5, "4 ≥ 5","Up To 5 Mg"))
+ * =IF(D3>5.9,"Up To 6 Mg","")
  */
-export function classifyMagnitude(magnitude: number): string {
-  if (magnitude >= 4 && magnitude < 5) return '4 ≥ 5';
-  if (Math.abs(magnitude - 5) < 1e-9) return 'Up To 5 Mg';
-  // The examples only define the 4.x band and exactly 5.0. Do not invent
-  // categories for magnitudes outside those confirmed cases.
-  return 'غير محدد';
+export function classifyMagnitude(magnitude: number | null): string {
+  if (magnitude == null) return '';
+  return magnitude < 5 ? '4 ≥ 5' : 'Up To 5 Mg';
+}
+
+export function classifySixColumn(magnitude: number | null): string {
+  if (magnitude == null) return '';
+  return magnitude > 5.9 ? 'Up To 6 Mg' : '';
 }
 
 export function transformEarthquakes(rows: unknown[][], mapping: EarthquakeMapping): EarthquakeResult {
@@ -313,14 +315,17 @@ export function transformEarthquakes(rows: unknown[][], mapping: EarthquakeMappi
     const time = timeOutput(row[mapping.time]);
     const latitude = parseNumber(row[mapping.latitude]);
     const longitude = parseNumber(row[mapping.longitude]);
-    const magnitude = parseNumber(row[mapping.magnitude]);
+    const magnitudeRaw = cellText(row[mapping.magnitude]);
+    const magnitude = magnitudeRaw === '' ? null : parseNumber(row[mapping.magnitude]);
     const problems: string[] = [];
 
     if (!date) problems.push('التاريخ غير صالح');
     if (!time) problems.push('التوقيت غير صالح');
     if (latitude == null || latitude < -90 || latitude > 90) problems.push('خط العرض غير صالح');
     if (longitude == null || longitude < -180 || longitude > 180) problems.push('خط الطول غير صالح');
-    if (magnitude == null || magnitude < 0 || magnitude > 10) problems.push('قوة الزلزال غير صالحة');
+    if (magnitudeRaw !== '' && (magnitude == null || magnitude < 0 || magnitude > 10)) {
+      problems.push('قوة الزلزال غير صالحة');
+    }
 
     if (problems.length) {
       issues.push({ rowNumber, message: problems.join('، ') });
@@ -338,14 +343,14 @@ export function transformEarthquakes(rows: unknown[][], mapping: EarthquakeMappi
       date: date!.date,
       month: date!.month,
       country,
-      magnitude: magnitude!,
+      magnitude: magnitude ?? '',
       time: time!,
       depth: depthOutput(row[mapping.depth]),
       region,
-      status: classifyMagnitude(magnitude!),
+      status: classifyMagnitude(magnitude),
       lon: longitude!,
       lat: latitude!,
-      extra: '',
+      extra: classifySixColumn(magnitude),
     });
   }
 
