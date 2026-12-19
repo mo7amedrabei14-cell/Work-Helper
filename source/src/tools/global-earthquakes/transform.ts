@@ -358,6 +358,9 @@ export function transformEarthquakes(rows: unknown[][], mapping: EarthquakeMappi
     .map(([region, count]) => ({ region, count }))
     .sort((a, b) => b.count - a.count || a.region.localeCompare(b.region));
 
+  // Stable chronological order: earlier dates first; preserve source order within each day.
+  output.sort((a, b) => a.date.localeCompare(b.date));
+
   return { rows: output, sourceRows, issues, unmappedRegions };
 }
 
