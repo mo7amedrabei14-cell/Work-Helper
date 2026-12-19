@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import MissionSheetTool from './mission-sheet/MissionSheetTool';
+import GlobalEarthquakesTool from './global-earthquakes/GlobalEarthquakesTool';
 
 export interface ToolManifest {
   id: string;
@@ -16,6 +17,13 @@ const SheetIcon = () => (
   </svg>
 );
 
+const EarthquakeIcon = () => (
+  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 12h3l2-5 4 10 2-5h2l1.5 3H21" />
+    <circle cx="12" cy="12" r="10" opacity=".2" />
+  </svg>
+);
+
 /**
  * The registry is the only place the shell learns about sections.
  * Adding a section later = one folder under src/tools/ plus one entry here.
@@ -27,5 +35,12 @@ export const TOOLS: ToolManifest[] = [
     hint: 'شيت الإكسل ← صف لكل نوع خدمة',
     icon: SheetIcon,
     component: MissionSheetTool,
+  },
+  {
+    id: 'global-earthquakes',
+    title: 'الزلازل العالمية',
+    hint: 'تحويل بيانات الزلازل إلى التنسيق العربي',
+    icon: EarthquakeIcon,
+    component: GlobalEarthquakesTool,
   },
 ];
