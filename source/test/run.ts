@@ -15,6 +15,14 @@ import {
   classifySixColumn,
 } from '../src/tools/global-earthquakes/transform';
 import { LOCATION_MAPPING_COUNT, resolveLocation } from '../src/tools/global-earthquakes/country-map';
+import {
+  detectEgyptEarthquakeHeaders,
+  transformEgyptEarthquakes,
+  classifyEgyptMagnitude,
+  OUTPUT_COLUMNS as EGYPT_EARTHQUAKE_COLUMNS,
+  toMatrix as egyptEarthquakeToMatrix,
+  EGYPT_EARTHQUAKE_NUMBER_FORMATS,
+} from '../src/tools/egypt-earthquakes/transform';
 
 async function main() {
   const detection = detect(SAMPLE_ROWS);
@@ -211,6 +219,81 @@ async function main() {
   const serialResult = transformEarthquakes(serialRows, serialDetection.mapping!);
   assert.equal(serialResult.rows[0].date, '2026/12/14');
   assert.equal(serialResult.rows[0].time, '12:00:00');
+
+  
+  // Egypt/Athena export: map datetime, depth, magnitude, major place and coordinates.
+  const egyptAthenaRows: unknown[][] = [
+    [
+      '# eqsum_2016_12', 'athena id', 'external id', 'datetime', 'time error',
+      'time rms', 'latitude', 'longitude', 'ellipse major', 'ellipse minor',
+      'magnitude', 'magnitude type', 'depth (km)', 'depth error', 'num. stations',
+      'num. phases', 'azimuth gap', 'analysis type', 'place', 'major place',
+      'athena database id',
+    ],
+    [
+      'eqsum_2016_12', '20261215-14', '', '2026-12-15T15:26:44Z', '', '0.3',
+      '35.1835', '23.626666666666665', '', '', '4', 'Ml', '14.3', '2.21',
+      '63', '36', '173', 'm', '6.0 km from Ayia Kyriaki, Crete, Greece',
+      '138.0 km W of Crete,Greece', '1868',
+    ],
+    [
+      'eqsum_2016_12', '20261215-13', '', '2026-12-15T13:55:56Z', '', '0.09',
+      '27.2255', '34.56033333333333', '', '', '1.3', 'Ml', '14.66', '1.75',
+      '15', '6', '280', 'm', 'Red Sea; 69.0 km from Sahl Hasheesh, Egypt',
+      '72.0 km E of Hurghada', '1867',
+    ],
+    [
+      'eqsum_2016_12', '20261215-12', '', '2026-12-15T13:53:05Z', '', '0.08',
+      '27.374333333333333', '34.518166666666666', '', '', '1.17', 'Ml', '19.84',
+      '1.16', '15', '7', '178', 'm', 'Red Sea; 56.0 km from Um el Sid, Egypt',
+      '58.0 km S of Sharm El-Sheikh', '1866',
+    ],
+    [
+      'eqsum_2016_12', '20261216-01', '', '2026-12-16T02:03:04Z', '', '',
+      '27.4', '34.5', '', '', '', 'Ml', '9.2', '', '12', '8', '150', 'm',
+      'Red Sea; 69.0 km from Sahl Hasheesh, Egypt', '', '1865',
+    ],
+  ];
+  const egyptDetection = detectEgyptEarthquakeHeaders(egyptAthenaRows);
+  assert.ok(egyptDetection.mapping, 'Athena headers should be detected');
+  const egyptResult = transformEgyptEarthquakes(egyptAthenaRows, egyptDetection.mapping!);
+  assert.equal(egyptResult.rows.length, 4);
+  assert.equal(egyptResult.issues.length, 0);
+  assert.equal(egyptResult.rows[0].date, '2026/12/15');
+  assert.equal(egyptResult.rows[0].time, '15:26:44', 'Athena Z timestamps should be output in UTC');
+  assert.equal(egyptResult.rows[0].dis, '14.3 KM');
+  assert.equal(egyptResult.rows[0].mag, 4);
+  assert.equal(egyptResult.rows[0].location, '138.0 km W of Crete,Greece');
+  assert.equal(egyptResult.rows[0].typeOfMag, '4:5');
+  assert.equal(egyptResult.rows[0].lon, 23.626666666666665);
+  assert.equal(egyptResult.rows[0].lat, 35.1835);
+  assert.equal(egyptResult.rows[1].location, '72.0 km E of Hurghada', 'major place is the primary location');
+  assert.equal(egyptResult.rows[1].typeOfMag, '1:2');
+  assert.equal(egyptResult.rows[2].typeOfMag, '1:2');
+  assert.equal(egyptResult.rows[3].location, 'Red Sea; 69.0 km from Sahl Hasheesh, Egypt', 'place is the fallback when major place is blank');
+  assert.equal(egyptResult.rows[3].mag, '');
+  assert.equal(egyptResult.rows[3].typeOfMag, '', 'a blank magnitude keeps its type blank');
+
+  assert.deepEqual(
+    [null, 0.99, 1, 2, 3, 4, 5, 6, 7, 8].map(classifyEgyptMagnitude),
+    ['', '<1', '1:2', '2:3', '3:4', '4:5', '5:6', '6:7', '≥7', '≥7'],
+    'Egypt magnitude bands should follow every strict threshold in the supplied formula'
+  );
+
+  const egyptMatrix = egyptEarthquakeToMatrix(egyptResult);
+  assert.deepEqual(egyptMatrix[0], ['date', 'time', 'dis', 'mag', 'location', 'Type of Mag', 'lon', 'lat']);
+  assert.equal(egyptMatrix[1].length, 8);
+  const egyptWorkbook = await buildWorkbook({
+    sheetName: 'زلازل مصر',
+    columns: EGYPT_EARTHQUAKE_COLUMNS,
+    matrix: egyptMatrix,
+    numberFormats: EGYPT_EARTHQUAKE_NUMBER_FORMATS,
+  });
+  const egyptSheet = egyptWorkbook.getWorksheet('زلازل مصر');
+  assert.equal(egyptSheet?.columnCount, 8, 'Egypt export should contain exactly eight columns');
+  assert.equal(egyptSheet?.getCell('D2').numFmt, '0.##');
+  assert.equal(egyptSheet?.getCell('G2').numFmt, '0.####');
+  assert.equal(egyptSheet?.getCell('H2').numFmt, '0.####');
 
   console.log('All transformation checks passed.');
   console.log('tasks:', result.tasks, 'services:', result.services, 'total:', result.total);
