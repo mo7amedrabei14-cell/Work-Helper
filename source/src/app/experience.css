@@ -765,3 +765,42 @@ td.name { color: #4B5A53; }
   .earthquake-alert { padding: 15px; }
   .earthquake-rule { font-size: 10.5px; }
 }
+
+
+/* ---------- Egypt earthquakes ---------- */
+.egypt-earthquake-rule {
+  margin-top: 15px;
+  padding: 11px 14px;
+  border-inline-start: 3px solid rgba(23, 107, 88, .35);
+  border-radius: 9px;
+  background: rgba(255,255,255,.65);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.9;
+}
+.egypt-earthquake-table {
+  max-height: calc(100vh - 430px);
+}
+.egypt-earthquake-table table {
+  min-width: 930px;
+  direction: ltr;
+}
+.egypt-earthquake-table th,
+.egypt-earthquake-table td {
+  text-align: center;
+  white-space: nowrap;
+}
+.egypt-earthquake-table td.egypt-location {
+  min-width: 240px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.5;
+}
+.egypt-earthquake-table td.egypt-location bdi {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+@media (max-width: 680px) {
+  .egypt-earthquake-table { max-height: none; }
+  .egypt-earthquake-rule { font-size: 10.5px; }
+}
