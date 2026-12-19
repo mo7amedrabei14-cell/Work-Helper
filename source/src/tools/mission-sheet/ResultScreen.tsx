@@ -30,7 +30,7 @@ export default function ResultScreen({ data, onReset }: Props) {
   const preview = result.rows.slice(0, PREVIEW_ROWS);
   const notes: string[] = [];
   if (result.rows.length > PREVIEW_ROWS) notes.push(`معروض أول ${PREVIEW_ROWS} صف من ${result.rows.length}`);
-  if (result.skipped > 0) notes.push(`${result.skipped} خانة عددها صفر أو فاضية اتشالت`);
+  if (result.skipped > 0) notes.push(`${result.skipped} خدمة بدون عدد موجب لم تُسجل كخدمة`);
 
   const download = async () => {
     setBusy(true);

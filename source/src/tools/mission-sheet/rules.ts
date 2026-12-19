@@ -59,8 +59,10 @@ export function detect(rows: unknown[][]): Detection {
     }
   }
 
-  if (bestRow < 0 || bestScore < 4) {
-    return { mapping: null, headerRow: -1, headers: [], missing: ['كود المهمة', 'تاريخ المهمة', 'اسم المهمة', 'تصنيف المستفيدين', 'عدد المستفيدين'] };
+  // The three mission fields are enough. A Beneficiary sheet may contain
+  // missions without any service/beneficiary columns filled in.
+  if (bestRow < 0 || bestScore < 3) {
+    return { mapping: null, headerRow: -1, headers: [], missing: ['كود المهمة', 'تاريخ المهمة', 'اسم المهمة'] };
   }
 
   const headers = (rows[bestRow] ?? []).map((c) => String(c ?? '').trim());
@@ -94,7 +96,6 @@ export function detect(rows: unknown[][]): Detection {
   if (idx.code < 0) missing.push('كود المهمة');
   if (idx.date < 0) missing.push('تاريخ المهمة');
   if (idx.name < 0) missing.push('اسم المهمة');
-  if (!pairs.length) missing.push('تصنيف المستفيدين / عدد المستفيدين');
 
   const mapping: Mapping = { headerRow: bestRow, code: idx.code, date: idx.date, name: idx.name, pairs };
   return { mapping: missing.length ? null : mapping, headerRow: bestRow, headers, missing };

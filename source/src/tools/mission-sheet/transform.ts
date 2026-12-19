@@ -4,7 +4,7 @@ import type { Mapping } from './rules';
 export interface OutRow {
   room: string;
   service: string;
-  count: number;
+  count: number | '';
   name: string;
   date: string;
 }
@@ -26,12 +26,13 @@ export const OUTPUT_COLUMNS = [
 ] as const;
 
 /**
- * The whole transformation, and nothing else.
+ * One source row (a mission) becomes one output row per valid service.
+ * A valid service must have a non-empty category and a positive beneficiary
+ * count. If the mission has no valid services, keep the mission as one row
+ * with an empty service and beneficiary-count cell.
  *
- * One source row (a mission) becomes one output row per service pair that has a
- * category and a count above zero. The task code is copied verbatim into
- * كود الغرفة, the mission name is copied verbatim, the date is normalised to
- * dd/mm/yyyy. No text is rewritten.
+ * Task code and mission name are copied as-is; the date is normalised to
+ * dd/mm/yyyy.
  */
 export function transform(rows: unknown[][], mapping: Mapping): Result {
   const out: OutRow[] = [];
@@ -46,6 +47,9 @@ export function transform(rows: unknown[][], mapping: Mapping): Result {
 
     if (!code && !name) continue;
 
+    const taskKey = code || name;
+    if (taskKey) tasks.add(taskKey);
+
     // Same service listed twice inside one row is one service: sum it.
     const merged = new Map<string, { service: string; count: number }>();
 
@@ -53,21 +57,29 @@ export function transform(rows: unknown[][], mapping: Mapping): Result {
       if (pair.cnt < 0) continue;
       const service = cellText(row[pair.cat]);
       if (!service) continue;
+
       const count = parseNumber(row[pair.cnt]);
       if (count == null || count <= 0) {
         skipped += 1;
         continue;
       }
+
       const key = normalizeAr(service);
       const existing = merged.get(key);
       if (existing) existing.count += count;
       else merged.set(key, { service, count });
     }
 
-    if (!merged.size) continue;
-
-    const taskKey = code || name;
-    if (taskKey) tasks.add(taskKey);
+    if (merged.size === 0) {
+      out.push({
+        room: code,
+        service: '',
+        count: '',
+        name,
+        date,
+      });
+      continue;
+    }
 
     for (const value of merged.values()) {
       out.push({
@@ -83,8 +95,8 @@ export function transform(rows: unknown[][], mapping: Mapping): Result {
   return {
     rows: out,
     tasks: tasks.size,
-    services: out.length,
-    total: out.reduce((sum, row) => sum + row.count, 0),
+    services: out.filter((row) => row.service !== '').length,
+    total: out.reduce((sum, row) => sum + (typeof row.count === 'number' ? row.count : 0), 0),
     skipped,
   };
 }

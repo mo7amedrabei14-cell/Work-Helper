@@ -5,12 +5,17 @@ export interface SheetTable {
   rows: unknown[][];
 }
 
+/** Return the named worksheet, ignoring case and surrounding whitespace. */
+export function findSheetByName(sheets: SheetTable[], targetName: string): SheetTable | null {
+  const target = targetName.trim().toLocaleLowerCase();
+  return sheets.find((sheet) => sheet.name.trim().toLocaleLowerCase() === target) ?? null;
+}
+
 /**
  * Reads every non-empty sheet as an array of arrays.
  *
- * header:1 is deliberate. His export repeats the headers "تصنيف المستفيدين"
- * and "عدد المستفيدين" once per service pair, and object mode would silently
- * overwrite the second pair.
+ * header:1 is deliberate. The export repeats the service/category headings
+ * once per pair, and object mode would silently overwrite duplicate headings.
  *
  * cellDates is off on purpose: dates arrive as Excel serial numbers and are
  * converted by hand, so no browser timezone can shift a day.

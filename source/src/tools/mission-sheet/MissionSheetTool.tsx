@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readSheets } from '../../lib/excel';
+import { findSheetByName, readSheets } from '../../lib/excel';
 import { saveRun } from '../../lib/store';
 import { useReveal } from '../../app/motion';
 import { detect } from './rules';
@@ -28,49 +28,47 @@ export default function MissionSheetTool() {
 
     try {
       const sheets = await readSheets(file);
-      let firstMissing: string[] | null = null;
+      const sheet = findSheetByName(sheets, 'Beneficiary');
 
-      for (const sheet of sheets) {
-        const detection = detect(sheet.rows);
-        if (!detection.mapping) {
-          if (!firstMissing) firstMissing = detection.missing;
-          continue;
-        }
-
-        const result = transform(sheet.rows, detection.mapping);
-        const ready: ReadyData = {
-          fileName: file.name,
-          sheetName: sheet.name,
-          sourceRows: Math.max(0, sheet.rows.length - detection.mapping.headerRow - 1),
-          result,
-        };
-
-        setData(ready);
-        setPhase('ready');
-
-        // Hand the finished output to the shared store so a later section can
-        // read it without importing anything from this one.
-        void saveRun({
-          toolId: TOOL_ID,
-          toolTitle: TOOL_TITLE,
-          source: { fileName: file.name, sheetName: sheet.name, sourceRows: ready.sourceRows },
-          columns: OUTPUT_COLUMNS.map((column) => column.header),
-          rows: toMatrix(result).slice(1) as (string | number)[][],
-          meta: {
-            tasks: result.tasks,
-            services: result.services,
-            total: result.total,
-            skipped: result.skipped,
-          },
-        });
-
+      if (!sheet) {
+        setErrorMsg('مش لاقي تاب باسم Beneficiary في ملف الإكسل. راجع اسم التاب وحاول تاني.');
+        setPhase('error');
         return;
       }
 
-      setMissing(
-        firstMissing ?? ['كود المهمة', 'تاريخ المهمة', 'اسم المهمة', 'تصنيف المستفيدين', 'عدد المستفيدين']
-      );
-      setPhase('error');
+      const detection = detect(sheet.rows);
+      if (!detection.mapping) {
+        setMissing(detection.missing);
+        setPhase('error');
+        return;
+      }
+
+      const result = transform(sheet.rows, detection.mapping);
+      const ready: ReadyData = {
+        fileName: file.name,
+        sheetName: sheet.name,
+        sourceRows: Math.max(0, sheet.rows.length - detection.mapping.headerRow - 1),
+        result,
+      };
+
+      setData(ready);
+      setPhase('ready');
+
+      // Hand the finished output to the shared store so a later section can
+      // read it without importing anything from this one.
+      void saveRun({
+        toolId: TOOL_ID,
+        toolTitle: TOOL_TITLE,
+        source: { fileName: file.name, sheetName: sheet.name, sourceRows: ready.sourceRows },
+        columns: OUTPUT_COLUMNS.map((column) => column.header),
+        rows: toMatrix(result).slice(1) as (string | number)[][],
+        meta: {
+          tasks: result.tasks,
+          services: result.services,
+          total: result.total,
+          skipped: result.skipped,
+        },
+      });
     } catch {
       setErrorMsg('الملف مش مقروء. جرّب ملف xlsx أو xls.');
       setPhase('error');
