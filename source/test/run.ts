@@ -11,6 +11,8 @@ import {
   OUTPUT_COLUMNS as EARTHQUAKE_COLUMNS,
   toMatrix as earthquakeToMatrix,
   EARTHQUAKE_NUMBER_FORMATS,
+  classifyMagnitude,
+  classifySixColumn,
 } from '../src/tools/global-earthquakes/transform';
 import { LOCATION_MAPPING_COUNT, resolveLocation } from '../src/tools/global-earthquakes/country-map';
 
@@ -116,11 +118,53 @@ async function main() {
   assert.equal(earthquakeResult.rows[5].country, 'طاجيكستان');
   assert.equal(earthquakeResult.rows[6].country, 'غير محدد', 'unknown regions must never be assigned a guessed country');
   assert.equal(earthquakeResult.rows[6].status, 'Up To 5 Mg');
+  assert.equal(earthquakeResult.rows[0].extra, '');
 
-  // Do not infer status labels outside the two magnitude cases present in
-  // the supplied template examples.
-  assert.equal((await import('../src/tools/global-earthquakes/transform')).classifyMagnitude(3.9), 'غير محدد');
-  assert.equal((await import('../src/tools/global-earthquakes/transform')).classifyMagnitude(5.1), 'غير محدد');
+  // Match the user's Excel formulas exactly, including strict > 5.9.
+  assert.equal(classifyMagnitude(3.9), '4 ≥ 5');
+  assert.equal(classifyMagnitude(4.99), '4 ≥ 5');
+  assert.equal(classifyMagnitude(5), 'Up To 5 Mg');
+  assert.equal(classifyMagnitude(5.1), 'Up To 5 Mg');
+  assert.equal(classifyMagnitude(null), '');
+  assert.equal(classifySixColumn(5.9), '');
+  assert.equal(classifySixColumn(5.91), 'Up To 6 Mg');
+  assert.equal(classifySixColumn(6), 'Up To 6 Mg');
+  assert.equal(classifySixColumn(null), '');
+
+  // A blank Magnitude cell keeps the earthquake row but leaves D, H and K blank.
+  const blankMagnitudeRows: unknown[][] = [
+    parsedEarthquakes[0],
+    ['2026-12-14', '18:30:00', '10', '20', 'FIJI REGION', '12', 'mb', '', 'BLANK-MAG'],
+  ];
+  const blankMagnitudeDetection = detectEarthquakeHeaders(blankMagnitudeRows);
+  assert.ok(blankMagnitudeDetection.mapping);
+  const blankMagnitudeResult = transformEarthquakes(blankMagnitudeRows, blankMagnitudeDetection.mapping!);
+  assert.equal(blankMagnitudeResult.rows.length, 1);
+  assert.equal(blankMagnitudeResult.rows[0].magnitude, '');
+  assert.equal(blankMagnitudeResult.rows[0].status, '');
+  assert.equal(blankMagnitudeResult.rows[0].extra, '');
+  const blankMagnitudeMatrix = earthquakeToMatrix(blankMagnitudeResult);
+  assert.equal(blankMagnitudeMatrix[1][3], '');
+  assert.equal(blankMagnitudeMatrix[1][7], '');
+  assert.equal(blankMagnitudeMatrix[1][10], '');
+
+  // Check the threshold on actual transformed rows, not only helper functions.
+  const magnitudeBoundaryRows: unknown[][] = [
+    parsedEarthquakes[0],
+    ['2026-12-14', '18:30:00', '10', '20', 'FIJI REGION', '12', 'mb', 3.9, 'M-39'],
+    ['2026-12-14', '18:31:00', '10', '20', 'FIJI REGION', '12', 'mb', 5.0, 'M-50'],
+    ['2026-12-14', '18:32:00', '10', '20', 'FIJI REGION', '12', 'mb', 5.9, 'M-59'],
+    ['2026-12-14', '18:33:00', '10', '20', 'FIJI REGION', '12', 'mb', 5.91, 'M-591'],
+  ];
+  const boundaryDetection = detectEarthquakeHeaders(magnitudeBoundaryRows);
+  assert.ok(boundaryDetection.mapping);
+  const boundaryResult = transformEarthquakes(magnitudeBoundaryRows, boundaryDetection.mapping!);
+  assert.deepEqual(boundaryResult.rows.map((row) => row.status), [
+    '4 ≥ 5', 'Up To 5 Mg', 'Up To 5 Mg', 'Up To 5 Mg',
+  ]);
+  assert.deepEqual(boundaryResult.rows.map((row) => row.extra), [
+    '', '', '', 'Up To 6 Mg',
+  ]);
   assert.equal(earthquakeResult.unmappedRegions[0].region, 'UNKNOWN VOLCANO');
   assert.equal(earthquakeResult.issues[0].rowNumber, 9);
 
