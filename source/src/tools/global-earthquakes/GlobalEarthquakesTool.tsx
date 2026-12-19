@@ -32,7 +32,7 @@ export default function GlobalEarthquakesTool() {
       if (result.rows.length === 0) {
         setError(
           result.issues.length
-            ? 'لم يتم العثور على صفوف زلازل صالحة. راجع أخطاء الصفوف أدناه بعد إصلاح الملف.'
+            ? `لم يتم العثور على صفوف زلازل صالحة. ${result.issues.slice(0, 5).map((issue) => `صف ${issue.rowNumber}: ${issue.message}`).join('؛ ')}`
             : 'تم العثور على العناوين، لكن لا توجد بيانات زلازل تحتها.'
         );
         setPhase('error');
