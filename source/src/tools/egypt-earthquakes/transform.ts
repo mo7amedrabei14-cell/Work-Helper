@@ -290,6 +290,9 @@ export function transformEgyptEarthquakes(
     });
   }
 
+  // Stable chronological order: earlier dates first; preserve source order within each day.
+  output.sort((a, b) => a.date.localeCompare(b.date));
+
   return { rows: output, sourceRows, issues, missingLocations };
 }
 
