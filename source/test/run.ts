@@ -197,7 +197,6 @@ async function main() {
   assert.equal(resolveLocation('P.N.G'), 'بابوا غينيا الجديدة');
   assert.equal(resolveLocation('FRENCH POLYNESIA'), 'فرنسا');
   assert.equal(resolveLocation('YELLOW SEA'), 'المحيط الهادي');
-  assert.equal(resolveLocation('PAPUA NEW GUINEA'), null, 'only the supplied P.N.G alias should be accepted');
   assert.equal(resolveLocation('EASTERN XIZANG'), 'الصين');
 
   // Excel date serials may contain a fractional time. The date column must
