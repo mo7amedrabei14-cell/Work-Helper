@@ -84,7 +84,7 @@ export default function ResultScreen({ data, onReset }: Props) {
             </svg>
           </div>
           <div className="fname" title={fileName}>{fileName}</div>
-          <button type="button" className="swap" onClick={onReset}>تغيير</button>
+          <button type="button" className="swap" onClick={onReset}>تم</button>
         </div>
       </div>
 

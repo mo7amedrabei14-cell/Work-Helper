@@ -1,4 +1,5 @@
 import { TOOLS } from '../tools/registry';
+import WorkHelperMark from './WorkHelperMark';
 
 interface Props {
   active: string;
@@ -7,37 +8,39 @@ interface Props {
 
 export default function Rail({ active, onSelect }: Props) {
   return (
-    <aside className="rail">
-      <div className="mark" aria-hidden="true">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 7h16M4 12h10M4 17h6" />
-        </svg>
+    <header className="rail">
+      <div className="brand-lockup">
+        <WorkHelperMark size={42} />
+        <span className="brand-copy">
+          <strong>Work Helper</strong>
+          <small>PERSONAL WORKSPACE</small>
+        </span>
       </div>
 
-      {TOOLS.map((tool) => {
-        const Icon = tool.icon;
-        return (
-          <button
-            key={tool.id}
-            type="button"
-            className={'tool' + (tool.id === active ? ' on' : '')}
-            title={tool.title}
-            aria-label={tool.title}
-            aria-current={tool.id === active ? 'page' : undefined}
-            onClick={() => onSelect(tool.id)}
-          >
-            <Icon />
-          </button>
-        );
-      })}
+      <nav className="rail-tools" aria-label="أدوات Work Helper">
+        {TOOLS.map((tool) => {
+          const Icon = tool.icon;
+          return (
+            <button
+              key={tool.id}
+              type="button"
+              className={'tool' + (tool.id === active ? ' on' : '')}
+              title={tool.title}
+              aria-label={tool.title}
+              aria-current={tool.id === active ? 'page' : undefined}
+              onClick={() => onSelect(tool.id)}
+            >
+              <Icon />
+              <span className="tool-label">{tool.title}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-      <div className="tool ghost" title="قسم جديد" aria-hidden="true">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
+      <div className="rail-author">
+        <span className="rail-author-mark">MR</span>
+        <span className="rail-author-name">Mohamed Rabea</span>
       </div>
-
-      <div className="spacer" />
-    </aside>
+    </header>
   );
 }

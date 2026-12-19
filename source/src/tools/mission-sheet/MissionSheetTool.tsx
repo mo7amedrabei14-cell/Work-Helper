@@ -127,7 +127,7 @@ export default function MissionSheetTool() {
         <>
           <header className="rise">
             <h1>معالجة استمارات المهام</h1>
-            <p className="sub">ارفع شيت الإكسل، وارجع بملف متعالج جاهز.</p>
+            <p className="sub">ارفع ملف الإكسل، وهنحوّل كل خدمة لصف مستقل مع الاحتفاظ بكل المهام.</p>
           </header>
 
           {phase === 'error' ? (
@@ -167,7 +167,7 @@ export default function MissionSheetTool() {
                   </svg>
                 </div>
                 <h2>اسحب الشيت هنا</h2>
-                <p className="hint">xlsx أو xls</p>
+                <p className="hint">ملف Excel · هنقرأ ورقة Beneficiary فقط</p>
                 <button
                   type="button"
                   className="btn"
