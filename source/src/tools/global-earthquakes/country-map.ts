@@ -379,7 +379,6 @@ ST. MARTIN|جزيرة
 KURIL ISLAND|جزيرة
 ISLAND|جزيرة
 ISLANDS|جزيرة
-PAPUA NEW GUINEA|بابوا غينيا الجديدة
 `;
 
 export function normalizeLocation(value: unknown): string {
