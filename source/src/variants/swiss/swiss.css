@@ -1,0 +1,1153 @@
+/* ==========================================================================
+   "سويسري" — white, black, one red, rebuilt round.
+   No rectangles: one large rounded card, circular step markers, pill chips,
+   a round arrow badge. Tight, compact curves (22-34px), everything enclosed.
+   ========================================================================== */
+
+html.v-swiss {
+  --w-ink: #0A0A0A;
+  --w-muted: #565656;
+  --w-dim: #9C9C9C;
+  --w-line: #E4E4E4;
+  --w-line-2: #CFCFCF;
+  --w-accent: #E1251B;
+  --w-accent-ink: #FFFFFF;
+  --w-surface: #F5F5F5;
+  --w-card: #FFFFFF;
+  background: #FFFFFF;
+  color-scheme: light;
+}
+
+html.v-swiss body {
+  background: #FFFFFF;
+  color: var(--w-ink);
+  font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.v-root.v-swiss {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--w-ink);
+  background:
+    radial-gradient(90% 60% at 50% -10%, #FAFAFA 0%, #FFFFFF 55%),
+    #FFFFFF;
+}
+
+/* ---------------- top ---------------- */
+
+.w-top {
+  flex: none;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0 clamp(18px, 3.4vw, 44px);
+}
+
+.w-brand { display: inline-flex; align-items: baseline; gap: 9px; font-size: 13.5px; }
+.w-brand b { font-weight: 600; letter-spacing: -.01em; }
+.w-brand em { font-style: normal; font-size: 9px; letter-spacing: .2em; color: var(--w-dim); }
+
+.w-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--w-accent);
+  box-shadow: 0 0 0 5px rgba(225, 37, 27, .1);
+  align-self: center;
+}
+
+.w-nav { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--w-surface); }
+.w-nav button { border: 0; background: none; font: inherit; cursor: pointer;
+  font-size: 12.5px;
+  color: var(--w-muted);
+  padding: 6px 14px;
+  border-radius: 999px;
+  transition: background .25s, color .25s;
+}
+.w-nav .on { background: #FFFFFF; color: var(--w-ink); box-shadow: 0 2px 6px rgba(10, 10, 10, .1); }
+
+.w-user { margin-inline-start: auto; font-size: 12px; letter-spacing: .05em; color: var(--w-muted); }
+
+/* ---------------- stage ---------------- */
+
+.w-wipe {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F5F5F5 100%);
+  box-shadow: 0 -1px 0 rgba(228, 228, 228, .9);
+}
+
+.w-sweep {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 1px;
+  background: var(--w-accent);
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.w-tablewrap { position: relative; }
+
+.w-stage {
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 0 clamp(18px, 3.4vw, 44px);
+}
+
+.w-upload {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: clamp(10px, 1.8vh, 20px);
+  width: 100%;
+}
+
+/* centres when it fits, never clips the top when the page is taller than the screen */
+.w-upload > :first-child { margin-block-start: auto; }
+.w-upload > :last-child { margin-block-end: auto; }
+
+.w-hero { flex: none; text-align: center; max-width: 760px; }
+
+.w-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: var(--w-surface);
+  font-size: 11.5px;
+  line-height: 1.2;
+  letter-spacing: .04em;
+  color: #3A3A3A;
+  white-space: nowrap;
+}
+
+.w-pill b { font-weight: 500; color: inherit; }
+
+.w-pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--w-accent); }
+
+.w-h1 {
+  margin: 16px 0 0;
+  font-size: clamp(32px, 4.2vw, 60px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.05em;
+}
+
+.w-line { display: block; overflow: hidden; padding-block: .05em .24em; margin-block: -.05em -.18em; }
+.w-line > span { display: block; }
+.w-line.dim { color: var(--w-dim); font-weight: 400; }
+
+.w-sub { margin: 12px auto 0; max-width: 44ch; font-size: 14px; line-height: 1.8; color: var(--w-muted); }
+
+/* ---------------- the rounded card ---------------- */
+
+.w-card {
+  flex: none;
+  width: 100%;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 28px);
+  padding: clamp(14px, 1.6vw, 20px);
+  border-radius: 34px;
+  background: var(--w-card);
+  box-shadow:
+    0 1px 2px rgba(10, 10, 10, .04),
+    0 30px 60px -34px rgba(10, 10, 10, .26),
+    inset 0 0 0 1px rgba(228, 228, 228, .9);
+  cursor: pointer;
+  transition: box-shadow .4s, translate .4s cubic-bezier(.16, 1, .3, 1);
+}
+
+.w-card:hover {
+  translate: 0 -2px;
+  box-shadow:
+    0 1px 2px rgba(10, 10, 10, .05),
+    0 40px 70px -36px rgba(10, 10, 10, .3),
+    inset 0 0 0 1px rgba(225, 37, 27, .35);
+}
+
+.w-card.drag { box-shadow: 0 0 0 2px var(--w-accent), 0 40px 70px -36px rgba(10, 10, 10, .3); }
+
+.w-card.bad,
+.w-card.bad:hover {
+  box-shadow:
+    0 1px 2px rgba(10, 10, 10, .04),
+    0 30px 60px -34px rgba(10, 10, 10, .26),
+    inset 0 0 0 1.5px rgba(225, 37, 27, .42);
+}
+
+.w-err {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #FDF0EF;
+  animation: w-err-in .5s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.w-err-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--w-accent);
+}
+
+.w-err-copy b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--w-ink);
+}
+
+.w-err-copy p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--w-muted);
+}
+
+.w-err-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.w-err-list li {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  color: var(--w-accent);
+  box-shadow: inset 0 0 0 1px rgba(225, 37, 27, .22);
+}
+
+@keyframes w-err-in {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.w-sheet {
+  border-radius: 22px;
+  overflow: hidden;
+  background: #FFFFFF;
+  box-shadow: inset 0 0 0 1px rgba(228, 228, 228, .95);
+}
+
+.w-band { display: grid; grid-template-columns: repeat(5, 1fr); height: 44px; background: var(--w-ink); align-items: center; }
+.w-band span { display: flex; align-items: center; padding: 0 12px; }
+.w-band i { display: block; height: 5px; width: 66%; border-radius: 3px; background: rgba(255, 255, 255, .82); }
+
+.w-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 30px; }
+.w-grid span {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 1px solid #EDEDED;
+}
+.w-grid span:nth-child(5n) { border-inline-end: 0; }
+.w-grid span:not(:nth-child(5n)) { border-inline-end: 1px solid #EDEDED; }
+.w-grid span:nth-child(n+36) { border-bottom: 0; }
+.w-grid i { display: block; height: 5px; border-radius: 3px; background: #C9C9C9; }
+
+.w-side { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 4px 2px; }
+
+.w-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+.w-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 9px 10px;
+  border-radius: 18px;
+  background: var(--w-surface);
+}
+
+.w-step.on { background: rgba(225, 37, 27, .08); }
+
+.w-step-n {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #FFFFFF;
+  color: var(--w-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 1px rgba(228, 228, 228, .95);
+}
+
+.w-step.on .w-step-n { background: var(--w-accent); color: var(--w-accent-ink); box-shadow: none; }
+
+.w-step-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.w-step-copy b { font-size: 13px; font-weight: 500; }
+.w-step-copy em { font-style: normal; font-size: 10.5px; color: var(--w-dim); }
+
+.w-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-chips span {
+  font-size: 10.5px;
+  color: var(--w-muted);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--w-surface);
+}
+
+/* ---------------- actions ---------------- */
+
+.w-cta-row { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+.w-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px 13px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--w-ink);
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 14px 30px -14px rgba(10, 10, 10, .55);
+  transition: transform .4s cubic-bezier(.16, 1, .3, 1), box-shadow .4s;
+}
+
+.w-cta b {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--w-accent);
+  color: var(--w-accent-ink);
+  transition: transform .4s cubic-bezier(.16, 1, .3, 1);
+}
+
+.w-cta:hover { translate: 0 -2px; box-shadow: 0 20px 36px -16px rgba(10, 10, 10, .6); }
+.w-cta:hover b { transform: translateX(-3px); }
+.w-cta:disabled { opacity: .6; cursor: default; translate: none; }
+
+.w-hint { font-size: 11.5px; color: var(--w-dim); }
+
+/* ---------------- result ---------------- */
+
+.w-res {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: clamp(8px, 1.6vh, 18px) 0 clamp(10px, 2vh, 20px);
+}
+
+.w-panel {
+  width: 100%;
+  max-width: 1080px;
+  max-height: 100%;
+  display: grid;
+  grid-template-rows: auto auto auto auto;
+  align-content: start;
+  gap: clamp(10px, 1.6vh, 16px);
+  padding: clamp(16px, 2.2vh, 24px);
+  border-radius: 34px;
+  background: var(--w-card);
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgba(10, 10, 10, .05),
+    0 34px 70px -36px rgba(10, 10, 10, .28),
+    inset 0 0 0 1px rgba(228, 228, 228, .9);
+}
+
+.w-res-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding: 2px 4px 0; }
+.w-h2 { margin: 10px 0 0; font-size: clamp(24px, 2.8vw, 36px); font-weight: 500; letter-spacing: -.045em; }
+.w-file {
+  font-size: 11px;
+  color: var(--w-dim);
+  max-width: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+}
+
+.w-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+.w-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 18px 14px;
+  border-radius: 22px;
+  background: var(--w-surface);
+}
+
+.w-tile.accent { background: rgba(225, 37, 27, .08); }
+
+.w-tile-k { font-size: 10.5px; letter-spacing: .08em; color: var(--w-muted); }
+.w-tile-v { font-size: clamp(24px, 2.8vw, 36px); font-weight: 500; letter-spacing: -.045em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.w-tile.accent .w-tile-v { color: #E1251B; }
+
+.w-tablewrap {
+  min-height: 0;
+  max-height: calc(100vh - 470px);
+  overflow: auto;
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 1px rgba(228, 228, 228, .95);
+}
+
+.w-tablewrap table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.8px; }
+
+.w-tablewrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--w-surface);
+  text-align: right;
+  font-weight: 500;
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  color: var(--w-muted);
+  padding: 11px 14px;
+  white-space: nowrap;
+}
+
+.w-tablewrap td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #EDEDED;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w-tablewrap tbody tr:last-child td { border-bottom: 0; }
+.w-tablewrap tbody tr:hover td { background: rgba(225, 37, 27, .045); }
+
+.w-code { color: var(--w-muted); font-variant-numeric: tabular-nums; }
+.w-cnt { font-variant-numeric: tabular-nums; }
+.w-date { color: var(--w-muted); font-variant-numeric: tabular-nums; }
+.w-name { white-space: normal; }
+
+.w-res-foot { display: flex; align-items: center; gap: 16px; min-height: 46px; padding: 0 4px; }
+.w-res-foot .w-cta { font-size: 14.5px; padding: 11px 14px 11px 18px; }
+.w-res-foot em { margin-inline-start: auto; font-style: normal; font-size: 11px; color: var(--w-dim); }
+
+.w-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--w-muted);
+  cursor: pointer;
+  border-bottom: 1px solid var(--w-line-2);
+  transition: color .2s, border-color .2s;
+}
+
+.w-link:hover { color: var(--w-accent); border-color: var(--w-accent); }
+
+.w-cta:focus-visible, .w-link:focus-visible, .w-nav span:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 3px;
+}
+
+/* ---------------- footer ---------------- */
+
+.w-foot {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(18px, 3.4vw, 44px);
+  font-size: 9.5px;
+  letter-spacing: .16em;
+  color: var(--w-dim);
+}
+
+@media (max-width: 900px) {
+  .w-nav { display: none; }
+  .w-h1 { font-size: clamp(28px, 7.6vw, 42px); }
+  .w-card { grid-template-columns: minmax(0, 1fr); border-radius: 26px; }
+  .w-grid { grid-auto-rows: 26px; }
+  .w-side { gap: 10px; }
+  .w-res-head { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .w-tablewrap { max-height: calc(100vh - 430px); }
+  .w-res-foot { flex-wrap: wrap; gap: 10px 14px; }
+  .w-res-foot em { margin-inline-start: 0; }
+}
+
+/* ---------- the two earthquake tools, on the same page as تحويل الشيت ---------- */
+
+.w-embedpage { gap: clamp(8px, 1.4vh, 16px); }
+.w-embedpage .w-hero { max-width: 700px; }
+.w-embedpage .w-h1 { font-size: clamp(26px, 2.9vw, 44px); margin-top: 12px; }
+.w-embedpage .w-sub { font-size: 13px; max-width: 52ch; margin-top: 10px; }
+.w-embedpage .w-embed { max-width: 980px; }
+.w-embed .stats { gap: 8px; }
+.w-embed .stat { padding: 12px 16px; border-radius: 20px; }
+.w-embed .stat .v { font-size: clamp(20px, 1.8vw, 26px); }
+.w-embed .tablecard { max-height: 46vh; overflow: auto; }
+.w-embed .tablecard table { width: 100%; }
+.w-embed .tablecard col { width: auto !important; }
+.w-embed .tablecard th, .w-embed .tablecard td { white-space: nowrap; }
+
+.w-embed {
+  flex: none;
+  width: 100%;
+  max-width: 1040px;
+  padding: clamp(14px, 1.6vw, 20px);
+  border-radius: 34px;
+  background: var(--w-card);
+  box-shadow:
+    0 1px 2px rgba(10, 10, 10, .04),
+    0 30px 60px -34px rgba(10, 10, 10, .26),
+    inset 0 0 0 1px rgba(228, 228, 228, .9);
+}
+
+.w-embed .page { max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+
+/* the hero above the card already carries the title and the line under it */
+.w-embed .page > header { display: none; }
+
+.w-embed .drop {
+  border-radius: 26px;
+  background: var(--w-surface);
+  box-shadow: inset 0 0 0 1px var(--w-line);
+  padding: clamp(20px, 2.6vw, 34px);
+  transition: box-shadow .4s, translate .4s cubic-bezier(.16, 1, .3, 1);
+}
+.w-embed .drop:hover { translate: 0 -2px; box-shadow: inset 0 0 0 1px rgba(225, 37, 27, .35); }
+.w-embed .drop.drag { box-shadow: inset 0 0 0 2px var(--w-accent); }
+.w-embed .dropbody h2 { font-size: clamp(19px, 1.8vw, 24px); font-weight: 500; letter-spacing: -.03em; margin: 0 0 4px; }
+.w-embed .icontray { border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 1px var(--w-line); }
+
+.w-embed .btn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--w-ink);
+  color: #fff;
+  padding: 13px 22px;
+  font: inherit;
+  font-size: 15px;
+  box-shadow: 0 16px 32px -16px rgba(10, 10, 10, .55);
+  transition: translate .4s cubic-bezier(.16, 1, .3, 1), box-shadow .4s;
+}
+.w-embed .btn:hover { translate: 0 -2px; box-shadow: 0 22px 40px -18px rgba(10, 10, 10, .6); }
+.w-embed .btn.ghost { background: var(--w-surface); color: var(--w-ink); box-shadow: none; }
+
+.w-embed .hint, .w-embed .privacy { font-size: 11.5px; color: var(--w-dim); }
+
+.w-embed .steps { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; }
+.w-embed .steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--w-surface);
+  font-size: 11.5px;
+  color: var(--w-muted);
+}
+.w-embed .steps li.on { color: var(--w-ink); background: #FDF0EF; }
+.w-embed .steps .num {
+  width: 20px; height: 20px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--w-line);
+  color: var(--w-muted);
+  font-size: 10px;
+}
+.w-embed .steps li.on .num { background: var(--w-accent); color: #fff; box-shadow: none; }
+
+.w-embed .stats { display: flex; flex-wrap: wrap; gap: 10px; border: 0; background: none; padding: 0; }
+.w-embed .stat { border: 0; border-radius: 22px; background: var(--w-surface); padding: 14px 20px; }
+.w-embed .stat .k { font-size: 10.5px; letter-spacing: .08em; color: var(--w-muted); }
+.w-embed .stat .v { font-size: clamp(24px, 2.4vw, 32px); font-weight: 500; letter-spacing: -.04em; }
+
+.w-embed .tablecard { border-radius: 26px; box-shadow: inset 0 0 0 1px var(--w-line); background: #fff; overflow: hidden; }
+.w-embed table thead th { background: var(--w-surface); font-size: 10.5px; letter-spacing: .06em; color: var(--w-muted); border-color: var(--w-line); }
+.w-embed table td { border-color: #EFEFEF; font-size: 12.5px; }
+.w-embed table tbody tr:hover td { background: rgba(225, 37, 27, .04); }
+
+.w-embed .toprow { align-items: center; gap: 12px; }
+.w-embed .chip { border-radius: 999px; background: var(--w-surface); border: 0; padding: 6px 8px 6px 12px; }
+.w-embed .swap { border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--w-line); }
+.w-embed .tick { background: var(--w-accent); color: #fff; border-radius: 50%; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-inline-start: 6px; }
+.w-embed .earthquake-alert { border-radius: 26px; background: #FDF0EF; box-shadow: inset 0 0 0 1px rgba(225, 37, 27, .18); padding: 16px 20px; }
+.w-embed .earthquake-alert h2 { font-size: 15px; font-weight: 500; }
+.w-embed .earthquake-source { font-size: 11.5px; color: var(--w-dim); }
+.w-embed .err { border-radius: 26px; background: #FDF0EF; box-shadow: inset 0 0 0 1px rgba(225, 37, 27, .18); padding: 16px 20px; }
+.w-embed .foot { border-top: 1px solid var(--w-line); padding-top: 12px; }
+
+/* ---------------- intro: the same page and card as تحويل الشيت ---------------- */
+
+.w-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: #FFFFFF;
+  overflow: hidden;
+}
+
+.w-intro .w-upload {
+  flex: 1;
+  min-height: 0;
+  padding: 0 clamp(18px, 3.4vw, 44px);
+}
+
+/* ---------------- narrow screens: one header line, page scrolls, table keeps its columns ---------------- */
+
+@media (max-width: 900px) {
+  .w-top { gap: 12px; }
+  .w-brand em { display: none; }
+  .w-brand b { white-space: nowrap; }
+  .w-user { margin-inline-start: auto; white-space: nowrap; font-size: 12px; }
+
+  .w-stage { overflow-y: auto; overflow-x: hidden; }
+  .w-upload { justify-content: flex-start; padding-block: clamp(10px, 2vh, 18px) clamp(14px, 3vh, 26px); }
+  .w-res { align-items: flex-start; padding-block: 6px 14px; }
+  .w-panel { max-height: none; }
+
+  .w-tablewrap { overflow: auto; max-height: 56vh; -webkit-overflow-scrolling: touch; }
+  .w-tablewrap table { min-width: 620px; }
+}
+
+
+/* the tool pages scroll with the shell, not inside their own box */
+.w-embed .page { max-height: none; height: auto; overflow: visible; }
+
+/* the shell owns the viewport; the stage scrolls when a tool is taller than the screen */
+.v-root.v-swiss { height: 100vh; max-height: 100vh; overflow: hidden; }
+
+.w-embed .tablecard { overflow-x: auto; }
+
+
+/* narrow screens: the footer stacks instead of overlapping, and nothing collides with the CTA */
+@media (max-width: 900px) {
+  .w-foot {
+    height: auto;
+    min-height: 40px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    padding-block: 8px;
+  }
+  .w-foot span { white-space: nowrap; }
+
+  .w-cta-row { flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .w-hint { text-align: center; }
+
+  .w-intro { overflow: hidden; }
+  .w-intro .w-upload { overflow-y: auto; justify-content: flex-start; }
+}
+
+/* narrow screens: the three sections get their own row, always visible and tappable */
+@media (max-width: 900px) {
+  .w-top {
+    height: auto;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 8px;
+    padding-block: 10px 8px;
+  }
+  .w-brand { order: 1; }
+  .w-user { order: 2; margin-inline-start: auto; }
+  .w-nav {
+    order: 3;
+    display: flex;
+    width: 100%;
+    gap: 4px;
+    padding: 4px;
+  }
+  .w-nav button {
+    flex: 1;
+    padding: 9px 8px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+}
+
+/* ---------------- seismic strip: the file's own magnitudes, drawn ---------------- */
+.seismo { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px 12px; border-radius: 26px; background: var(--w-surface); box-shadow: inset 0 0 0 1px var(--w-line); }
+.seismo-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--w-muted); }
+.seismo-k { letter-spacing: .04em; white-space: nowrap; }
+.seismo-peak-label { display: inline-flex; align-items: baseline; gap: 6px; color: var(--w-ink); white-space: nowrap; }
+.seismo-peak-label b { font-weight: 600; }
+.seismo-depth { color: var(--w-muted); }
+.seismo-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--w-accent); align-self: center; animation: seismo-pulse 2.4s ease-out infinite; }
+.seismo-plot { height: 92px; }
+.seismo-plot svg { width: 100%; height: 100%; }
+
+@keyframes seismo-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(225, 37, 27, .45); }
+  70% { box-shadow: 0 0 0 9px rgba(225, 37, 27, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(225, 37, 27, 0); }
+}
+
+/* ---------------- the quake that announces an earthquakes page ---------------- */
+
+.w-quake {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.w-quake svg { width: 100%; height: 100%; display: block; }
+
+.w-quake-gap {
+  fill: none;
+  stroke: #0A0A0A;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.w-quake-shadow {
+  fill: none;
+  stroke: rgba(10, 10, 10, .3);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.w-quake-debris rect { fill: #1A1A1A; }
+
+.w-quake-line {
+  fill: none;
+  stroke: var(--w-accent);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.w-quake-branch {
+  fill: none;
+  stroke: var(--w-accent);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* the earthquake tables fill their card instead of running past its edge */
+.w-embed .tablecard table { width: 100%; }
+.w-embed .tablecard col { width: auto !important; }
+.w-embed .tablecard th, .w-embed .tablecard td { white-space: nowrap; }
+
+
+/* the figures slide out of a mask, so the motion is visible, not implied */
+.w-tile { overflow: hidden; }
+.w-tile-v { display: block; }
+
+/* ---------- earthquake tables: fit at desktop, cards on a phone ---------- */
+
+@media (min-width: 901px) {
+  .w-embed .tablecard { overflow-x: hidden; }
+  .w-embed .tablecard table { width: 100%; table-layout: fixed; }
+  .w-embed .tablecard th,
+  .w-embed .tablecard td { padding: 7px 8px; font-size: 11.5px; white-space: normal; line-height: 1.45; }
+  .w-embed .tablecard th { font-size: 10px; letter-spacing: .02em; }
+  .w-embed .tablecard td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+}
+
+@media (max-width: 700px) {
+  .w-embed .tablecard { max-height: none; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+  .w-embed .tablecard table,
+  .w-embed .tablecard thead,
+  .w-embed .tablecard tbody,
+  .w-embed .tablecard tr,
+  .w-embed .tablecard td { display: block; width: auto; }
+  .w-embed .tablecard thead { display: none; }
+  .w-embed .tablecard tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 14px;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border-radius: 20px;
+    background: #FFFFFF;
+    box-shadow: inset 0 0 0 1px var(--w-line);
+  }
+  .w-embed .tablecard td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    border: 0;
+    padding: 0;
+    font-size: 12.5px;
+    text-align: start;
+  }
+  .w-embed .tablecard td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 10px;
+    letter-spacing: .04em;
+    color: var(--w-dim);
+  }
+  .w-embed .tablecard td[data-lead] {
+    grid-column: 1 / -1;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--w-ink);
+  }
+  .w-embed .tablecard td[data-lead]::before { font-weight: 400; color: var(--w-muted); }
+}
+
+/* ---------------- the quake: a seismograph recording the jolt ---------------- */
+
+.w-quake { position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0; display: grid; place-items: center; }
+
+.w-seismo {
+  width: min(860px, 84%);
+  padding: 10px 16px 8px;
+  border-radius: 22px;
+  background: #FFFDFA;
+  box-shadow: 0 24px 60px -34px rgba(10, 10, 10, .5), inset 0 0 0 1px var(--w-line);
+}
+
+.w-seismo-head { display: flex; align-items: center; gap: 8px; font-size: 9px; letter-spacing: .2em; color: var(--w-dim); }
+.w-seismo-head i { width: 7px; height: 7px; border-radius: 50%; background: var(--w-accent); animation: seismo-blink .7s steps(2, end) infinite; }
+.w-seismo-head em { font-style: normal; }
+
+.w-seismo-svg { display: block; width: 100%; height: 104px; }
+.w-seismo-base { stroke: var(--w-line); stroke-width: 1; }
+.w-seismo-trace { fill: none; stroke: #0A0A0A; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; vector-effect: non-scaling-stroke; }
+.w-seismo-needle { stroke: var(--w-accent); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+
+@keyframes seismo-blink { 50% { opacity: .15; } }
+
+/* ---------------- earthquake tables: fit the card, cards on a phone ---------------- */
+
+.w-embed .earthquake-table,
+.w-embed .egypt-earthquake-table { max-height: none; overflow: visible; }
+.w-embed .earthquake-table table,
+.w-embed .egypt-earthquake-table table { min-width: 0 !important; }
+.w-embed .earthquake-table td,
+.w-embed .egypt-earthquake-table td { white-space: normal; }
+.w-embed .earthquake-table td.earthquake-region { min-width: 0; }
+
+/* ---------------- the earthquake upload block, made for an export ---------------- */
+
+.w-embed .drop {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(16px, 2vw, 26px);
+  row-gap: 6px;
+  padding: clamp(16px, 1.8vw, 24px);
+  text-align: start;
+}
+
+.w-embed .drop::before {
+  content: "";
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: stretch;
+  min-height: 104px;
+  border-radius: 18px;
+  background:
+    #F7F7F5
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 70'%3E%3Cpolyline points='0,35 18,35 24,16 30,54 36,24 42,40 48,35 74,35 80,8 86,60 92,28 98,42 104,35 140,35 146,20 152,50 158,30 164,38 200,35' fill='none' stroke='%23C4C4C4' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 92% no-repeat;
+}
+
+.w-embed .drop .icontray { display: none; }
+.w-embed .drop .dropbody { grid-column: 2; text-align: start; }
+.w-embed .drop .dropbody h2 { margin-bottom: 6px; }
+.w-embed .drop .hint, .w-embed .drop .privacy { grid-column: 2; text-align: start; }
+.w-embed .drop .btn { grid-column: 2; justify-self: start; margin-top: 8px; }
+
+@media (max-width: 700px) {
+  .w-embed .drop { grid-template-columns: minmax(0, 1fr); }
+  .w-embed .drop::before { grid-row: auto; grid-column: 1; min-height: 78px; }
+  .w-embed .drop .dropbody, .w-embed .drop .hint, .w-embed .drop .privacy, .w-embed .drop .btn { grid-column: 1; }
+}
+
+/* the earthquake drop is a two-column block: the export motif beside the copy */
+.w-embed .drop {
+  display: grid !important;
+  grid-template-columns: 200px minmax(0, 1fr) !important;
+  align-items: center !important;
+  column-gap: clamp(16px, 2vw, 26px) !important;
+  row-gap: 6px !important;
+  text-align: start !important;
+}
+.w-embed .drop::before { grid-row: 1 / -1 !important; grid-column: 1 !important; align-self: stretch !important; }
+.w-embed .drop .dropbody { grid-column: 2 !important; align-items: flex-start !important; text-align: start !important; }
+.w-embed .drop .dropbody > * { text-align: start; }
+
+@media (max-width: 700px) {
+  .w-embed .drop { grid-template-columns: minmax(0, 1fr) !important; }
+  .w-embed .drop::before { grid-row: auto !important; min-height: 76px; }
+  .w-embed .drop .dropbody { grid-column: 1 !important; align-items: center !important; }
+}
+
+/* ---------------- earthquake result: one screen, two columns ---------------- */
+
+@media (min-width: 1101px) {
+  .w-embedpage .w-embed .page { display: flex; flex-direction: column; }
+}
+
+@media (max-width: 1100px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 4) { display: none; }
+}
+
+/* ---------------- fitting one screen: trimmed embed scale ---------------- */
+
+.w-embedpage .w-hero { margin-block: 0; }
+.w-embedpage .w-h1 { font-size: clamp(22px, 2.2vw, 32px); margin-top: 8px; }
+.w-embedpage .w-sub { margin-top: 8px; font-size: 12.5px; }
+
+.w-embed { padding: clamp(10px, 1.2vw, 14px) !important; }
+.w-embed .page { gap: 8px !important; }
+.w-embed .drop { padding: 14px 16px !important; min-height: 0 !important; }
+.w-embed .drop::before { min-height: 72px !important; }
+.w-embed .drop .dropbody h2 { font-size: 17px !important; }
+.w-embed .stats .stat { padding: 9px 13px !important; }
+.w-embed .stats .stat .v { font-size: 20px !important; }
+.w-embed .seismo { padding: 9px 14px 4px !important; border-radius: 20px !important; }
+.w-embed .seismo-plot { height: 70px !important; }
+.w-embed .earthquake-alert { padding: 10px 14px !important; }
+.w-embed .earthquake-rule { font-size: 10.5px !important; line-height: 1.6 !important; }
+.w-embed .tablecard th, .w-embed .tablecard td { padding: 6px 8px !important; font-size: 11px !important; }
+
+/* the tool pages carried their own full-height frame and a 374px drop; inside the shell they size to content */
+.w-embed .page { min-height: 0 !important; padding: 0 !important; width: 100% !important; max-width: none !important; }
+.w-embed .drop { min-height: 0 !important; margin-top: 0 !important; }
+.w-embed .dropbody { padding: 0 !important; }
+.w-embed .drop h2 { margin-top: 0 !important; }
+
+/* keep every page inside one screen */
+@media (max-height: 1000px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 5) { display: none; }
+  .w-embed .earthquake-rule { display: none; }
+}
+@media (max-width: 700px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 3) { display: none; }
+  .w-embedpage .w-h1 { font-size: 22px !important; }
+  .w-embedpage .w-sub { font-size: 12px !important; }
+  .w-embed .stats .stat { padding: 7px 10px !important; }
+  .w-embed .stats .stat .v { font-size: 17px !important; }
+  .w-embed .seismo-plot { height: 56px !important; }
+  .w-embed .earthquake-alert p, .w-embed .earthquake-alert ul { font-size: 11px !important; }
+}
+@media (max-width: 900px) {
+  .w-sheet { display: none; }
+  .w-card { padding: 12px; }
+  .w-grid { grid-auto-rows: 24px; }
+}
+
+@media (max-height: 800px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 4) { display: none; }
+}
+@media (max-width: 700px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 3) { display: none; }
+  .w-embed .tablecard tr { padding: 9px 12px; gap: 4px 12px; margin-bottom: 8px; }
+  .w-embed .tablecard td { font-size: 11.5px; }
+  .w-embed .tablecard td[data-lead] { font-size: 13px; }
+  .w-embed .page { gap: 6px !important; }
+  .w-embed .seismo-head { font-size: 10px; }
+}
+
+@media (max-height: 1000px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 4) { display: none; }
+  .w-embed .seismo-plot { height: 62px !important; }
+  .w-embed .earthquake-alert ul { display: none; }
+}
+
+/* the earthquake drop: the seismogram beside the copy, never above it */
+.w-embed .drop {
+  display: grid !important;
+  grid-template-columns: 190px minmax(0, 1fr) !important;
+  column-gap: clamp(14px, 1.8vw, 24px) !important;
+  row-gap: 8px !important;
+  align-items: center !important;
+  padding: 14px 18px !important;
+}
+.w-embed .drop::before { display: none !important; }
+.w-embed .drop-figure {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: stretch;
+  min-height: 92px;
+  border-radius: 16px;
+  background:
+    #F6F6F4
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 70'%3E%3Cpolyline points='0,35 18,35 24,16 30,54 36,24 42,40 48,35 74,35 80,8 86,60 92,28 98,42 104,35 140,35 146,20 152,50 158,30 164,38 200,35' fill='none' stroke='%23BFBFBF' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 88% no-repeat;
+}
+.w-embed .drop .dropbody { grid-column: 2 !important; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.w-embed .drop .privacy { grid-column: 2 !important; margin: 0 !important; }
+
+@media (max-width: 700px) {
+  .w-embed .drop { grid-template-columns: minmax(0, 1fr) !important; }
+  .w-embed .drop-figure { grid-row: auto; min-height: 64px; }
+  .w-embed .drop .dropbody, .w-embed .drop .privacy { grid-column: 1 !important; }
+  .w-embed .drop .dropbody { align-items: center; text-align: center; }
+  .w-embed .drop .privacy { text-align: center; font-size: 10.5px !important; line-height: 1.6 !important; }
+  .w-embed .earthquake-alert h2 { font-size: 12.5px !important; }
+  .w-embed .earthquake-alert p, .w-embed .earthquake-alert li { font-size: 10.5px !important; line-height: 1.65 !important; }
+}
+
+/* compact result scale, so the page fits one screen without shrinking the table */
+.w-embedpage .w-hero { gap: 6px; }
+.w-embedpage .w-pill { padding: 5px 12px; font-size: 10.5px; }
+.w-embedpage .w-h1 { font-size: clamp(20px, 1.9vw, 28px) !important; margin-top: 6px; }
+.w-embedpage .w-sub { font-size: 11.5px !important; margin-top: 6px; }
+.w-embed .toprow h1 { font-size: 18px !important; }
+.w-embed .foot { padding-top: 6px !important; }
+
+/* final fit pass: the page holds one screen at every size */
+.w-embedpage .w-sub { display: none !important; }
+.w-embedpage .w-hero { gap: 4px; }
+.w-embed { padding: 10px !important; }
+.w-embed .page { gap: 6px !important; }
+.w-embed .stats { gap: 6px !important; }
+.w-embed .stats .stat { padding: 7px 11px !important; }
+.w-embed .stats .stat .v { font-size: 18px !important; }
+.w-embed .stats .stat .k { font-size: 9.5px !important; }
+.w-embed .seismo { padding: 7px 12px 3px !important; }
+.w-embed .seismo-plot { height: 56px !important; }
+.w-embed .earthquake-alert { padding: 8px 12px !important; }
+.w-embed .earthquake-alert h2 { font-size: 12px !important; margin-bottom: 2px !important; }
+.w-embed .earthquake-alert p { font-size: 10.5px !important; line-height: 1.6 !important; margin: 0 !important; }
+.w-embed .tablecard th, .w-embed .tablecard td { padding: 5px 7px !important; }
+.w-embed .foot { padding-top: 4px !important; }
+
+@media (max-height: 1000px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 3) { display: none; }
+}
+@media (max-width: 700px) {
+  .w-embedpage .w-h1 { font-size: 19px !important; }
+  .w-embedpage .w-pill { display: none; }
+  .w-embed .toprow h1 { font-size: 16px !important; }
+  .w-embed .stats .stat { padding: 6px 9px !important; }
+  .w-embed .stats .stat .v { font-size: 16px !important; }
+  .w-embed .tablecard tbody tr:nth-child(n + 2) { display: none; }
+  .w-embed .tablecard tr { padding: 8px 10px; gap: 3px 10px; }
+  .w-embed .tablecard td { font-size: 11px; }
+  .w-embed .earthquake-alert ul { display: none; }
+}
+
+/* desktop: stats, strip and alert share one row instead of stacking */
+@media (min-width: 901px) {
+  .w-embedpage .w-embed .page:has(.tablecard) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 8px;
+    align-items: start;
+  }
+  .w-embedpage .w-embed .page > .toprow { grid-column: 1 / -1; grid-row: 1; }
+  .w-embedpage .w-embed .page > .earthquake-source { grid-column: 1 / -1; grid-row: 2; }
+  .w-embedpage .w-embed .page > .stats { grid-column: 1; grid-row: 3; flex-direction: column; }
+  .w-embedpage .w-embed .page > .seismo { grid-column: 2; grid-row: 3; }
+  .w-embedpage .w-embed .page > .earthquake-alert { grid-column: 3; grid-row: 3; }
+  .w-embedpage .w-embed .page > .tablecard { grid-column: 1 / -1; grid-row: 4; }
+  .w-embedpage .w-embed .page > .foot { grid-column: 1 / -1; grid-row: 5; }
+  .w-embedpage .w-embed .stats .stat { width: 100%; }
+}
+
+@media (max-width: 700px) {
+  .w-embed .earthquake-source { display: none !important; }
+  .w-embed .seismo-plot { height: 46px !important; }
+  .w-embed .seismo { padding: 6px 10px 2px !important; }
+}
+
+@media (max-width: 700px) {
+  .w-embedpage .w-embed .page:has(.tablecard) .w-hero { display: none; }
+  .w-embed .stats { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px !important; }
+  .w-embed .stats .stat { padding: 6px 8px !important; }
+  .w-embedpage .w-embed .page:has(.tablecard) .seismo { display: none; }
+  .w-embed .toprow { flex-wrap: wrap; gap: 6px; }
+}
+@media (max-height: 800px) {
+  .w-embed .tablecard tbody tr:nth-child(n + 2) { display: none; }
+  .w-embed .earthquake-alert p { display: none; }
+}
+
+@media (max-height: 820px) {
+  .w-embedpage .w-h1 { font-size: 20px !important; }
+  .w-embedpage .w-pill { display: none; }
+  .w-embed .stats .stat { padding: 5px 9px !important; }
+  .w-embed .seismo-plot { height: 46px !important; }
+  .w-embed .earthquake-alert { padding: 6px 10px !important; }
+  .w-embed .foot { padding-top: 0 !important; }
+}
+@media (max-width: 700px) {
+  .w-embed .toprow h1 { font-size: 15px !important; }
+  .w-embed .page { gap: 5px !important; }
+}
+
+.w-embed { padding: 8px !important; }
+.w-embed .page { gap: 4px !important; }
+.w-embed .foot { margin-top: 0 !important; }
+
+/* centre short tool pages in the stage; safe centre never clips a tall one */
+.w-embedpage { justify-content: safe center !important; }
+.w-embedpage > * { margin-block: 0 !important; }
+
+/* wide screens: give the alert column room so its copy stays readable */
+@media (min-width: 1200px) {
+  .w-embedpage .w-embed .page:has(.tablecard) { grid-template-columns: 216px minmax(0, 1fr) 372px; }
+  .w-embed .earthquake-alert { padding: 10px 14px !important; }
+  .w-embed .earthquake-alert h2 { font-size: 13px !important; }
+  .w-embed .earthquake-alert p, .w-embed .earthquake-alert li { font-size: 11px !important; }
+}
+
+@media (max-width: 700px) {
+  .w-embed .drop-figure { min-height: 52px; }
+  .w-embed .earthquake-alert { padding: 9px 12px !important; }
+  .w-embed .earthquake-alert h2 { font-size: 13px !important; }
+  .w-embed .earthquake-alert p, .w-embed .earthquake-alert li { font-size: 11.5px !important; line-height: 1.6 !important; }
+}
+
+/* the table hugs its rows instead of padding out 200px of empty card */
+.w-embed .tablecard { min-height: 0 !important; }
+/* with that space back, the alert keeps its copy on shorter desktops too */
+@media (max-height: 800px) {
+  .w-embed .earthquake-alert p { display: block !important; }
+}
+
+/* short desktops have room for a second preview row now */
+@media (max-height: 800px) {
+  .w-embed .tablecard tbody tr:nth-child(2) { display: table-row !important; }
+}

@@ -119,6 +119,7 @@ export default function EgyptEarthquakesTool() {
               onDrop={onDrop}
             >
               {phase === 'busy' && <div className="busy" />}
+              <div className="drop-figure" aria-hidden="true" />
               <div className="dropbody">
                 <div className="icontray">
                   <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

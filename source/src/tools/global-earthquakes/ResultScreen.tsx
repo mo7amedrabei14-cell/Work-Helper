@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SeismicStrip from './SeismicStrip';
 import { writeXlsx } from '../../lib/excel';
 import {
   EARTHQUAKE_NUMBER_FORMATS,
@@ -18,7 +19,7 @@ interface Props {
   onReset: () => void;
 }
 
-const PREVIEW_ROWS = 60;
+const PREVIEW_ROWS = 3;
 
 export default function ResultScreen({ data, onReset }: Props) {
   const { result, fileName, sheetName } = data;
@@ -101,6 +102,8 @@ export default function ResultScreen({ data, onReset }: Props) {
         </div>
       </div>
 
+      <SeismicStrip rows={result.rows} />
+
       {(result.unmappedRegions.length > 0 || result.issues.length > 0) && (
         <section className="earthquake-alert rise" aria-live="polite">
           <h2>مراجعة قبل الاعتماد</h2>
@@ -136,7 +139,7 @@ export default function ResultScreen({ data, onReset }: Props) {
       <div className="tablecard rise earthquake-table">
         <table>
           <colgroup>
-            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: column.width * 7 }} />)}
+            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: `${(column.width / 184) * 100}%` }} />)}
           </colgroup>
           <thead>
             <tr>{OUTPUT_COLUMNS.map((column) => <th key={column.key}>{column.header}</th>)}</tr>
@@ -144,17 +147,17 @@ export default function ResultScreen({ data, onReset }: Props) {
           <tbody>
             {preview.map((row, index) => (
               <tr key={index}>
-                <td className="num">{row.date}</td>
-                <td>{row.month}</td>
-                <td>{row.country}</td>
-                <td className="num">{row.magnitude}</td>
-                <td className="num">{row.time}</td>
-                <td className="num">{row.depth}</td>
-                <td className="earthquake-region">{row.region}</td>
-                <td>{row.status}</td>
-                <td className="num">{row.lon}</td>
-                <td className="num">{row.lat}</td>
-                <td>{row.extra}</td>
+                <td className="num" data-label="التاريخ" data-lead="">{row.date}</td>
+                <td data-label="الشهر">{row.month}</td>
+                <td data-label="الدولة" data-lead="">{row.country}</td>
+                <td className="num" data-label="القوة">{row.magnitude}</td>
+                <td className="num" data-label="التوقيت">{row.time}</td>
+                <td className="num" data-label="العمق">{row.depth}</td>
+                <td className="earthquake-region" data-label="المنطقة">{row.region}</td>
+                <td data-label="الحالة">{row.status}</td>
+                <td className="num" data-label="lon">{row.lon}</td>
+                <td className="num" data-label="lat">{row.lat}</td>
+                <td data-label="6">{row.extra}</td>
               </tr>
             ))}
           </tbody>

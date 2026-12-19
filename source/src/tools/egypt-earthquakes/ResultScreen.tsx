@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import SeismicStrip from '../global-earthquakes/SeismicStrip';
 import { writeXlsx } from '../../lib/excel';
 import {
   EGYPT_EARTHQUAKE_NUMBER_FORMATS,
@@ -18,7 +19,7 @@ interface Props {
   onReset: () => void;
 }
 
-const PREVIEW_ROWS = 60;
+const PREVIEW_ROWS = 3;
 
 export default function ResultScreen({ data, onReset }: Props) {
   const { result, fileName, sheetName } = data;
@@ -124,10 +125,12 @@ export default function ResultScreen({ data, onReset }: Props) {
         <bdi>Type of Mag</bdi> محسوب من قيمة <bdi>mag</bdi>: أقل من 1 = <bdi>&lt;1</bdi>، ثم نطاقات <bdi>1:2</bdi> إلى <bdi>6:7</bdi>، و7 أو أكثر = <bdi>≥7</bdi>. القيمة الفارغة تترك التصنيف فارغًا. الوقت مأخوذ من <bdi>datetime</bdi> بتوقيت UTC.
       </p>
 
+      <SeismicStrip rows={result.rows.map((row) => ({ magnitude: row.mag, depth: row.dis }))} />
+
       <div className="tablecard rise egypt-earthquake-table" dir="rtl">
         <table>
           <colgroup>
-            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: column.width * 7 }} />)}
+            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: `${(column.width / 130) * 100}%` }} />)}
           </colgroup>
           <thead>
             <tr>{OUTPUT_COLUMNS.map((column) => <th key={column.key}>{column.header}</th>)}</tr>
@@ -135,14 +138,14 @@ export default function ResultScreen({ data, onReset }: Props) {
           <tbody>
             {preview.map((row, index) => (
               <tr key={index}>
-                <td className="num">{row.date}</td>
-                <td className="num">{row.time}</td>
-                <td className="num">{row.dis}</td>
-                <td className="num">{row.mag}</td>
-                <td className="egypt-location"><bdi>{row.location}</bdi></td>
-                <td className="num">{row.typeOfMag}</td>
-                <td className="num">{row.lon}</td>
-                <td className="num">{row.lat}</td>
+                <td className="num" data-label="date" data-lead="">{row.date}</td>
+                <td className="num" data-label="time">{row.time}</td>
+                <td className="num" data-label="dis">{row.dis}</td>
+                <td className="num" data-label="mag">{row.mag}</td>
+                <td className="egypt-location" data-label="location" data-lead=""><bdi>{row.location}</bdi></td>
+                <td className="num" data-label="Type of Mag">{row.typeOfMag}</td>
+                <td className="num" data-label="lon">{row.lon}</td>
+                <td className="num" data-label="lat">{row.lat}</td>
               </tr>
             ))}
           </tbody>
