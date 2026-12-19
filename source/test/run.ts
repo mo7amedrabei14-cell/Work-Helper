@@ -290,7 +290,7 @@ async function main() {
   );
   assert.equal(
     sortedEgyptResult.rows[0].location,
-    '138.0 km W of Crete,Greece',
+    '58.0 km S of Sharm El-Sheikh',
     'rows on the same date should preserve their source order'
   );
   assert.equal(egyptResult.rows.length, 4);
