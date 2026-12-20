@@ -1464,3 +1464,46 @@ html.v-swiss body {
   }
   .w-nav .w-island-trigger { margin: 0 auto !important; }
 }
+
+
+/* Definitive navigation mount: always visible above both the intro and workspace. */
+.w-nav {
+  position: fixed !important;
+  inset: auto !important;
+  left: 50% !important;
+  top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+  transform: translateX(-50%) !important;
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: max-content !important;
+  max-width: calc(100vw - 24px) !important;
+  margin: 0 !important;
+  order: initial !important;
+  flex: none !important;
+  z-index: 2000 !important;
+  pointer-events: auto !important;
+}
+.w-nav .w-island-trigger {
+  display: flex !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+.w-nav .w-island-menu {
+  position: relative !important;
+  z-index: 2001 !important;
+}
+@media (max-width: 560px) {
+  .w-nav {
+    top: calc(env(safe-area-inset-top, 0px) + 9px) !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+  .w-nav .w-island-trigger {
+    min-height: 42px !important;
+    min-width: 174px !important;
+    padding-inline: 15px !important;
+  }
+  .w-nav.is-open .w-island-trigger {
+    min-width: min(286px, calc(100vw - 24px)) !important;
+  }
+}
