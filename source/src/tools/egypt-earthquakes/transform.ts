@@ -12,6 +12,11 @@ export interface EgyptEarthquakeMapping {
   magnitude: number;
   place: number;
   majorPlace: number;
+  /** Detected automatically when the input is a Web Scraper export. */
+  sourceType?: 'athena' | 'web-scraper';
+  rawData?: number;
+  scraperDateTime?: number;
+  scraperLocation?: number;
 }
 
 export interface EgyptEarthquakeDetection {
@@ -109,6 +114,39 @@ export function detectEgyptEarthquakeHeaders(rows: unknown[][]): EgyptEarthquake
           magnitude: found.magnitude,
           place: found.place,
           majorPlace: found.majorPlace,
+          sourceType: 'athena',
+        },
+        missing: [],
+      };
+    }
+  }
+
+  // Web Scraper exports have one RawData cell containing the whole Athena
+  // event summary instead of separate datetime/coordinate/location columns.
+  for (let headerRow = 0; headerRow < Math.min(rows.length, 12); headerRow++) {
+    const headers = (rows[headerRow] ?? []).map((value) =>
+      cellText(value).toUpperCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
+    );
+    const rawData = headers.findIndex((value) =>
+      ['RAWDATA', 'RAW DATA', 'RAW DATA TEXT'].includes(value.replace(/\s/g, ''))
+    );
+    if (rawData >= 0) {
+      const dateTime = headers.findIndex((value) => ['DATE TIME', 'DATETIME'].includes(value));
+      const location = headers.findIndex((value) => value === 'LOCATION');
+      return {
+        mapping: {
+          headerRow,
+          datetime: -1,
+          latitude: -1,
+          longitude: -1,
+          depth: -1,
+          magnitude: -1,
+          place: -1,
+          majorPlace: -1,
+          sourceType: 'web-scraper',
+          rawData,
+          scraperDateTime: dateTime,
+          scraperLocation: location,
         },
         missing: [],
       };
@@ -159,16 +197,22 @@ function dateTimeParts(value: unknown): { date: string; time: string } | null {
       dateValue = new Date(EXCEL_EPOCH_UTC + Math.round(value * 86400000));
     }
   } else {
-    const text = toLatinDigits(cellText(value));
+    const text = toLatinDigits(cellText(value)).replace(/\u00a0/g, ' ').trim();
     if (!text) return null;
 
-    // Explicit offsets (including Athena's trailing Z) are converted to UTC.
-    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)) {
-      const parsed = new Date(text);
+    // Athena's Web Scraper writes "YYYY-MM-DD HH:mm:ss.sss UTC".
+    const normalizedText = text.replace(
+      /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+(?:UTC|GMT)$/i,
+      '$1T$2Z'
+    );
+
+    // Explicit offsets (including Athena's trailing Z and scraper UTC) are converted to UTC.
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalizedText)) {
+      const parsed = new Date(normalizedText);
       if (!Number.isNaN(parsed.getTime())) dateValue = parsed;
     } else {
       // Timezone-less timestamps are read literally, without using the local timezone.
-      const match = text.match(
+      const match = normalizedText.match(
         /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/
       );
       if (match) {
@@ -229,9 +273,111 @@ export function classifyEgyptMagnitude(magnitude: number | null): string {
   return '≥7';
 }
 
+
+interface ParsedWebScraperEvent {
+  datetime: string;
+  depth: string;
+  magnitude: string;
+  latitude: number | null;
+  longitude: number | null;
+  place: string;
+  majorPlace: string;
+}
+
+/** Parse the text-only Athena page summary captured in a Web Scraper RawData cell. */
+export function parseEgyptWebScraperRawData(value: unknown): ParsedWebScraperEvent {
+  const raw = cellText(value)
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const datetimeMatch = raw.match(
+    /\b(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:\s+(?:UTC|GMT))?)\b/i
+  );
+  const datetime = datetimeMatch
+    ? datetimeMatch[1].replace(
+        /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2}(?:\.\d+)?)(?:\s+(?:UTC|GMT))?$/i,
+        '$1T$2Z'
+      )
+    : '';
+
+  const afterDate = datetimeMatch
+    ? raw.slice(datetimeMatch.index! + datetimeMatch[0].length)
+    : raw;
+  const measurements = afterDate.match(
+    /^\s*(\d+(?:\.\d+)?)\s*km\s*(\d+(?:\.\d+)?)\s*([A-Za-z]{1,4})\b/i
+  );
+
+  const coordinateMatch = raw.match(
+    /(-?\d+(?:\.\d+)?)\s*°?\s*([NS])\s*,\s*(-?\d+(?:\.\d+)?)\s*°?\s*([EW])/i
+  );
+
+  let latitude: number | null = null;
+  let longitude: number | null = null;
+  let place = '';
+  let majorPlace = '';
+
+  if (coordinateMatch) {
+    const latitudeValue = Math.abs(Number(coordinateMatch[1]));
+    const longitudeValue = Math.abs(Number(coordinateMatch[3]));
+    latitude = coordinateMatch[2].toUpperCase() === 'S' ? -latitudeValue : latitudeValue;
+    longitude = coordinateMatch[4].toUpperCase() === 'W' ? -longitudeValue : longitudeValue;
+
+    const afterCoordinates = raw.slice(
+      coordinateMatch.index! + coordinateMatch[0].length
+    );
+    const metadata = /\b(?:Time Error|Analysis Type|Time RMS|Num\.?\s*Stations|Depth Error|Reference Elevation|Max\.?\s*Intensity|Azimuth|Effects Type|Magnitudes|Origin Details)\s*:/i.exec(afterCoordinates);
+    const locationText = (metadata
+      ? afterCoordinates.slice(0, metadata.index)
+      : afterCoordinates).trim();
+
+    const majorMatch = /\d+(?:\.\d+)?\s*km\s+[NSEW]{1,2}\s+of\s+/i.exec(locationText);
+    if (majorMatch) {
+      place = locationText.slice(0, majorMatch.index).trim();
+      majorPlace = locationText.slice(majorMatch.index).trim();
+    } else {
+      const placeMatch = /\d+(?:\.\d+)?\s*km\s+from\s+.+/i.exec(locationText);
+      place = placeMatch ? placeMatch[0].trim() : locationText;
+    }
+  }
+
+  return {
+    datetime,
+    depth: measurements ? measurements[1] + ' km' : '',
+    magnitude: measurements ? measurements[2] : '',
+    latitude,
+    longitude,
+    place,
+    majorPlace,
+  };
+}
+
+function detectEgyptDelimitedDelimiter(input: string): string {
+  const firstLine = input.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? '';
+  const candidates = ['\t', ',', ';'];
+  const counts = candidates.map((delimiter) => {
+    let count = 0;
+    let quoted = false;
+    for (let index = 0; index < firstLine.length; index++) {
+      const character = firstLine[index];
+      if (character === '"') {
+        if (quoted && firstLine[index + 1] === '"') index++;
+        else quoted = !quoted;
+      } else if (character === delimiter && !quoted) {
+        count++;
+      }
+    }
+    return { delimiter, count };
+  });
+  return counts.sort((left, right) => right.count - left.count)[0]?.delimiter ?? '\t';
+}
+
 export async function readEgyptEarthquakeSource(file: File): Promise<EgyptEarthquakeSource> {
   if (/\.(csv|txt|tsv)$/i.test(file.name)) {
-    return { sheetName: file.name, rows: parseDelimitedText(await file.text()) };
+    const text = await file.text();
+    const delimiter = detectEgyptDelimitedDelimiter(text);
+    return { sheetName: file.name, rows: parseDelimitedText(text, delimiter) };
   }
 
   const sheets = await readSheets(file);
@@ -256,11 +402,20 @@ export function transformEgyptEarthquakes(
     sourceRows++;
 
     const rowNumber = index + 1;
-    const timestamp = dateTimeParts(row[mapping.datetime]);
-    const latitude = parseNumber(row[mapping.latitude]);
-    const longitude = parseNumber(row[mapping.longitude]);
-    const magnitudeRaw = cellText(row[mapping.magnitude]);
-    const magnitude = magnitudeRaw === '' ? null : parseNumber(row[mapping.magnitude]);
+    const isWebScraper = mapping.sourceType === 'web-scraper';
+    const scraped = isWebScraper
+      ? parseEgyptWebScraperRawData(row[mapping.rawData ?? -1])
+      : null;
+
+    const timestampValue = isWebScraper
+      ? (row[mapping.scraperDateTime ?? -1] || scraped?.datetime)
+      : row[mapping.datetime];
+    const timestamp = dateTimeParts(timestampValue);
+    const latitude = isWebScraper ? (scraped?.latitude ?? null) : parseNumber(row[mapping.latitude]);
+    const longitude = isWebScraper ? (scraped?.longitude ?? null) : parseNumber(row[mapping.longitude]);
+    const magnitudeRaw = isWebScraper ? (scraped?.magnitude ?? '') : cellText(row[mapping.magnitude]);
+    const magnitude = magnitudeRaw === '' ? null : parseNumber(magnitudeRaw);
+    const depthValue = isWebScraper ? (scraped?.depth ?? '') : row[mapping.depth];
     const problems: string[] = [];
 
     if (!timestamp) problems.push('datetime غير صالح');
@@ -273,15 +428,19 @@ export function transformEgyptEarthquakes(
       continue;
     }
 
-    const majorPlace = mapping.majorPlace >= 0 ? cellText(row[mapping.majorPlace]) : '';
-    const place = mapping.place >= 0 ? cellText(row[mapping.place]) : '';
+    const majorPlace = isWebScraper
+      ? (scraped?.majorPlace ?? '')
+      : mapping.majorPlace >= 0 ? cellText(row[mapping.majorPlace]) : '';
+    const place = isWebScraper
+      ? (scraped?.place || cellText(row[mapping.scraperLocation ?? -1]))
+      : mapping.place >= 0 ? cellText(row[mapping.place]) : '';
     const location = majorPlace || place;
     if (!location) missingLocations++;
 
     output.push({
       date: timestamp!.date,
       time: timestamp!.time,
-      dis: depthOutput(row[mapping.depth]),
+      dis: depthOutput(depthValue),
       mag: magnitude ?? '',
       location,
       typeOfMag: classifyEgyptMagnitude(magnitude),
