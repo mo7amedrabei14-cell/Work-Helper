@@ -654,6 +654,10 @@ td.name { color: #4B5A53; }
 @media (max-width: 900px) {
   .rail { width: calc(100% - 44px); gap: 16px; }
   .brand-lockup { min-width: 190px; }
+  .rail-tools { max-width: calc(100% - 280px); gap: 2px; }
+  .tool { padding-inline: 11px; }
+  .tool:not(.on) .tool-label { display: none; }
+  .tool.on .tool-label { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
   main.page { width: calc(100% - 44px); }
   .intro-main { grid-template-columns: 1fr .88fr; gap: 12px; }
   .intro-title { font-size: clamp(52px, 7vw, 76px); }
