@@ -117,14 +117,18 @@ export default function SwissApp() {
 
   return (
     <div className={'v-root v-swiss' + (entered ? ' entered' : '')}>
-      {!entered && <Intro onEnter={() => setEntered(true)} />}
+      {!entered ? (
+        <Intro onEnter={() => setEntered(true)} />
+      ) : (
+        <>
       <header className="w-top">
         <div className="w-brand">
           <span className="w-mark" aria-hidden="true" />
           <b>Work Helper</b>
           <em>PERSONAL WORKSPACE</em>
         </div>
-        <nav className="w-nav" aria-label="الأقسام">
+        <nav className="w-nav" aria-label="التنقل بين أدوات Work Helper">
+          <span className="w-nav-led" aria-hidden="true" />
           {NAV.map((item) => (
             <button
               key={item.id}
@@ -133,7 +137,7 @@ export default function SwissApp() {
               aria-current={item.id === section ? 'page' : undefined}
               onClick={() => { window.location.hash = '/' + item.id; setSection(item.id); }}
             >
-              {item.title}
+              <span>{item.title}</span>
             </button>
           ))}
         </nav>
@@ -191,6 +195,8 @@ export default function SwissApp() {
         <span>WORK HELPER</span>
         <span>المعالجة على جهازك · مفيش رفع لأي سيرفر</span>
       </footer>
+        </>
+      )}
     </div>
   );
 }
