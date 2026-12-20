@@ -1226,3 +1226,84 @@ html.v-swiss body {
     box-shadow: inset 0 0 0 1px rgba(126,218,174,.22);
   }
 }
+
+
+/* ---------- light floating navigation, inspired by React Bits Pill Nav ---------- */
+.w-top { position: relative; }
+.w-nav {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  max-width: min(680px, calc(100% - 360px));
+  padding: 5px;
+  border: 1px solid rgba(35, 43, 39, .08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .78);
+  box-shadow: 0 8px 28px -18px rgba(28, 38, 32, .28), inset 0 1px 0 rgba(255,255,255,.95);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  isolation: isolate;
+}
+.w-nav-led { display: none; }
+.w-nav button {
+  position: relative;
+  z-index: 1;
+  min-height: 38px;
+  padding: 0 17px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #666D68;
+  background: transparent;
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: color .28s ease, background .28s ease, box-shadow .28s ease, transform .35s cubic-bezier(.2,.8,.2,1);
+}
+.w-nav button:hover {
+  color: #242A26;
+  background: rgba(242, 245, 243, .9);
+  transform: translateY(-1px);
+}
+.w-nav button.on {
+  color: #B9231B;
+  border-color: rgba(225, 37, 27, .10);
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF7F6 100%);
+  box-shadow: 0 3px 10px -6px rgba(130, 40, 32, .26), inset 0 0 0 1px rgba(225,37,27,.035);
+}
+.w-nav button.on::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 13px;
+  height: 2px;
+  border-radius: 3px;
+  background: #E1251B;
+  transform: translateX(-50%);
+  opacity: .82;
+}
+@media (max-width: 900px) {
+  .w-top { position: relative; }
+  .w-nav {
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    max-width: 100%;
+    width: max-content;
+    margin-inline: auto;
+    padding: 4px;
+    gap: 2px;
+  }
+  .w-nav button { min-height: 34px; padding-inline: 11px; font-size: 11px; }
+}
+@media (max-width: 560px) {
+  .w-top { height: auto; min-height: 68px; flex-wrap: wrap; justify-content: space-between; padding-block: 10px; row-gap: 9px; }
+  .w-nav { order: 3; flex: 0 0 100%; }
+  .w-nav button { flex: 1 1 0; padding-inline: 7px; font-size: 10.5px; }
+}
