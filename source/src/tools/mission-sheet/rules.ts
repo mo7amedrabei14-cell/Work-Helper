@@ -3,8 +3,8 @@ import { normalizeAr } from '../../lib/normalize';
 // Header patterns. Every pattern is normalised with the same function the
 // headers go through, so ة/ه and أ/ا differences never matter.
 const P = {
-  code: ['كود المهم', 'رقم المهم', 'كود المهمه', 'mission code', 'task code'],
-  date: ['تاريخ المهم', 'تاريخ العمليه', 'task date'],
+  code: ['كود المهم', 'رقم المهم', 'كود المهمه', 'كود الغرفه', 'mission code', 'task code'],
+  date: ['تاريخ المهم', 'تاريخ العمليه', 'التاريخ', 'task date'],
   name: ['اسم المهم', 'مسمي المهم', 'وصف المهم', 'task name'],
   cat: ['تصنيف المستفيد', 'تصنيف المستفدين', 'نوع الخدمه', 'تصنيف الخدمه', 'الخدمه المقدمه'],
   cnt: ['عدد المستفيد', 'اجمالي المستفيد', 'عدد الحالات', 'عدد الافراد'],
