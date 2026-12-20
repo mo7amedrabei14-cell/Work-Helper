@@ -310,6 +310,77 @@ async function main() {
   assert.equal(egyptResult.rows[3].mag, '');
   assert.equal(egyptResult.rows[3].typeOfMag, '', 'a blank magnitude keeps its type blank');
 
+  // Web Scraper export: five columns, with the full Athena event summary in RawData.
+  const egyptWebScraperRows: unknown[][] = [
+    ['web_scraper_order', 'web_scraper_start_url', 'Date-Time', 'Location', 'RawData'],
+    [
+      '1797800425-1',
+      'https://ensn.nriag.sci.eg/en/origins/2063/event',
+      '',
+      '',
+      'Events Summary Focal Mechanism Event 20261219-31  2026-12-19 23:31:53.409 UTC 18.84 km1.51 Ml29.0123°N, 32.5540°E15.0 km from Zaafarana, Red Sea, Egypt88.0 km NW of Ras GharebTime Error:Analysis Type:Manual Time RMS:0.070 s Num. Stations:67',
+    ],
+    [
+      '1797800427-2',
+      'https://ensn.nriag.sci.eg/en/origins/2062/event',
+      '',
+      '',
+      'Events Summary Event 20261220-1  2026-12-20 01:47:49.090 UTC 18.92 km1.90 Ml28.8510°N, 34.6913°E14.0 km from Nuweibaa, South Sinai, Egypt115.0 km N of Sharm El-SheikhTime Error:Analysis Type:Manual',
+    ],
+    [
+      '1797800429-3',
+      'https://ensn.nriag.sci.eg/en/origins/2061/event',
+      '',
+      '',
+      'Events Summary Event 20261219-30  2026-12-19 20:43:15.230 UTC 15.11 km3.48 Ml36.2318°N, 29.1947°EMediterranean Sea; 11.0 km from Ada, Muğla, Türkiye379.0 km E of Crete,GreeceTime Error:Analysis Type:Manual',
+    ],
+  ];
+  const webScraperDetection = detectEgyptEarthquakeHeaders(egyptWebScraperRows);
+  assert.ok(webScraperDetection.mapping, 'Web Scraper RawData headers should be detected automatically');
+  assert.equal(webScraperDetection.mapping?.sourceType, 'web-scraper');
+  const webScraperResult = transformEgyptEarthquakes(egyptWebScraperRows, webScraperDetection.mapping!);
+  assert.equal(webScraperResult.rows.length, 3, 'all three valid Web Scraper events should be transformed');
+  assert.equal(webScraperResult.issues.length, 0);
+  assert.equal(webScraperResult.rows[0].date, '2026/12/19');
+  assert.equal(webScraperResult.rows[0].time, '20:43:15');
+  assert.equal(webScraperResult.rows[0].dis, '15.11 KM');
+  assert.equal(webScraperResult.rows[0].mag, 3.48);
+  assert.equal(webScraperResult.rows[0].location, '379.0 km E of Crete,Greece');
+  assert.equal(webScraperResult.rows[0].typeOfMag, '3:4');
+  assert.equal(webScraperResult.rows[0].lon, 29.1947);
+  assert.equal(webScraperResult.rows[0].lat, 36.2318);
+  assert.equal(webScraperResult.rows[1].location, '88.0 km NW of Ras Ghareb');
+  assert.equal(webScraperResult.rows[1].time, '23:31:53');
+  assert.equal(webScraperResult.rows[1].dis, '18.84 KM');
+  assert.equal(webScraperResult.rows[1].mag, 1.51);
+  assert.equal(webScraperResult.rows[1].lon, 32.554);
+  assert.equal(webScraperResult.rows[1].lat, 29.0123);
+  assert.equal(webScraperResult.rows[2].location, '115.0 km N of Sharm El-Sheikh');
+  assert.equal(webScraperResult.rows[2].date, '2026/12/20');
+  assert.equal(webScraperResult.rows[2].time, '01:47:49');
+
+  // A southern/western coordinate must keep its negative sign.
+  const southernWestEvent = parseDelimitedText(
+    'web_scraper_order\\tweb_scraper_start_url\\tDate-Time\\tLocation\\tRawData\\n' +
+    '1\\thttps://example.test/event\\t\\t\\t"2026-12-20 02:00:00 UTC 7 km2.2 Ml12.5°S, 45.25°W5 km from Test City, Egypt9 km SW of Test PointTime Error:"',
+    '\\t'
+  );
+  const southernWestDetection = detectEgyptEarthquakeHeaders(southernWestEvent);
+  assert.ok(southernWestDetection.mapping);
+  const southernWestResult = transformEgyptEarthquakes(southernWestEvent, southernWestDetection.mapping!);
+  assert.equal(southernWestResult.rows[0].lat, -12.5);
+  assert.equal(southernWestResult.rows[0].lon, -45.25);
+
+  // A Web Scraper TSV can contain quoted multi-line RawData and doubled quotes.
+  const multilineScraperText =
+    'web_scraper_order\\tweb_scraper_start_url\\tDate-Time\\tLocation\\tRawData\\n' +
+    '1\\thttps://example.test/event\\t\\t\\t"Events\\n<link href=""styles.css"">\\n2026-12-20 02:00:00 UTC 7 km2.2 Ml12.5°S, 45.25°W5 km from Test City, Egypt9 km SW of Test PointTime Error:"';
+  const multilineScraperRows = parseDelimitedText(multilineScraperText, '\\t');
+  assert.equal(multilineScraperRows.length, 2, 'quoted multi-line RawData must stay in one record');
+  assert.equal(multilineScraperRows[1].length, 5, 'TSV columns must stay aligned around multiline RawData');
+  assert.ok(String(multilineScraperRows[1][4]).includes('\\n<link href="styles.css">'));
+
+
   assert.deepEqual(
     [null, 0.99, 1, 2, 3, 4, 5, 6, 7, 8].map(classifyEgyptMagnitude),
     ['', '<1', '1:2', '2:3', '3:4', '4:5', '5:6', '6:7', '≥7', '≥7'],
