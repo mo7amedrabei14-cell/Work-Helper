@@ -407,10 +407,9 @@ export function transformEgyptEarthquakes(
       ? parseEgyptWebScraperRawData(row[mapping.rawData ?? -1])
       : null;
 
-    const timestampValue = isWebScraper
-      ? (row[mapping.scraperDateTime ?? -1] || scraped?.datetime)
-      : row[mapping.datetime];
-    const timestamp = dateTimeParts(timestampValue);
+    const timestamp = isWebScraper
+      ? (dateTimeParts(row[mapping.scraperDateTime ?? -1]) ?? dateTimeParts(scraped?.datetime))
+      : dateTimeParts(row[mapping.datetime]);
     const latitude = isWebScraper ? (scraped?.latitude ?? null) : parseNumber(row[mapping.latitude]);
     const longitude = isWebScraper ? (scraped?.longitude ?? null) : parseNumber(row[mapping.longitude]);
     const magnitudeRaw = isWebScraper ? (scraped?.magnitude ?? '') : cellText(row[mapping.magnitude]);
