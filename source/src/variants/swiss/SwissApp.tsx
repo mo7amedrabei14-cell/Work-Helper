@@ -80,7 +80,11 @@ export default function SwissApp() {
     if (sheet.phase !== 'ready' && view === 'result') setView('upload');
   }, [sheet.phase, view]);
   useEffect(() => {
-    if (section === 'mission-sheet' || reduced()) return;
+    // Embedded tools are mounted only after the intro. Run their entrance
+    // animation when the workspace becomes visible, not while it is covered.
+    if (!entered || section === 'mission-sheet' || reduced()) return;
+    const root = stage.current;
+    if (!root) return;
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       const now = Date.now();
@@ -111,9 +115,9 @@ export default function SwissApp() {
         .fromTo('.w-embedpage .w-line > span', { yPercent: 118 }, { yPercent: 0, duration: 1, stagger: 0.09, ease: 'expo.out' }, '-=0.3')
         .fromTo('.w-embedpage .w-sub', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.65 }, '-=0.75')
         .fromTo('.w-embedpage .w-embed', { opacity: 0, y: 40, scale: 0.97, filter: 'blur(10px)' }, { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.05, ease: 'expo.out' }, '-=0.7');
-    });
+    }, root);
     return () => ctx.revert();
-  }, [section]);
+  }, [section, entered]);
 
   return (
     <div className={'v-root v-swiss' + (entered ? ' entered' : '')}>
