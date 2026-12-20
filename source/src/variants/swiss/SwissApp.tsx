@@ -75,8 +75,8 @@ export default function SwissApp() {
     if (sheet.phase === 'ready' && view === 'upload') {
       if (reduced()) { setView('result'); return; }
       const tl = gsap.timeline();
-      tl.to('.w-upload', { opacity: 0, y: -18, scale: 0.985, filter: 'blur(8px)', duration: 0.45, ease: 'power2.in' })
-        .fromTo('.w-wipe', { yPercent: 100, opacity: 1 }, { yPercent: -100, duration: 0.62, ease: 'power2.inOut' }, '-=0.1')
+      tl.to('.w-upload', { opacity: 0, y: -18, scale: 0.985, filter: 'blur(8px)', duration: 0.55, ease: 'power2.in' })
+        .fromTo('.w-wipe', { yPercent: 100, opacity: 1 }, { yPercent: -100, duration: 0.8, ease: 'power2.inOut' }, '-=0.1')
         .add(() => setView('result'));
     }
     if (sheet.phase !== 'ready' && view === 'result') setView('upload');

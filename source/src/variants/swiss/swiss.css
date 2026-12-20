@@ -7,13 +7,20 @@
 html.v-swiss {
   --w-ink: #0A0A0A;
   --w-muted: #565656;
-  --w-dim: #9C9C9C;
+  --w-dim: #8C8C8C;
   --w-line: #E4E4E4;
   --w-line-2: #CFCFCF;
   --w-accent: #E1251B;
   --w-accent-ink: #FFFFFF;
   --w-surface: #F5F5F5;
   --w-card: #FFFFFF;
+  /* One motion language for the whole shell: colour is quick, small moves
+     settle, and anything that changes size gets the long, heavy curve. */
+  --w-ease: cubic-bezier(.32, .72, .24, 1);
+  --w-ease-soft: cubic-bezier(.4, 0, .2, 1);
+  --w-t-tint: .3s;
+  --w-t-move: .55s;
+  --w-t-surface: .78s;
   background: #FFFFFF;
   color-scheme: light;
 }
@@ -174,7 +181,7 @@ html.v-swiss body {
     0 30px 60px -34px rgba(10, 10, 10, .26),
     inset 0 0 0 1px rgba(228, 228, 228, .9);
   cursor: pointer;
-  transition: box-shadow .4s, translate .4s cubic-bezier(.16, 1, .3, 1);
+  transition: box-shadow var(--w-t-move) var(--w-ease), translate var(--w-t-move) var(--w-ease);
 }
 
 .w-card:hover {
@@ -203,7 +210,7 @@ html.v-swiss body {
   padding: 14px 16px;
   border-radius: 20px;
   background: #FDF0EF;
-  animation: w-err-in .5s cubic-bezier(.16, 1, .3, 1) both;
+  animation: w-err-in .6s var(--w-ease) both;
 }
 
 .w-err-dot {
@@ -336,7 +343,7 @@ html.v-swiss body {
   font-size: 15px;
   cursor: pointer;
   box-shadow: 0 14px 30px -14px rgba(10, 10, 10, .55);
-  transition: transform .4s cubic-bezier(.16, 1, .3, 1), box-shadow .4s;
+  transition: transform var(--w-t-move) var(--w-ease), translate var(--w-t-move) var(--w-ease), box-shadow var(--w-t-move) var(--w-ease);
 }
 
 .w-cta b {
@@ -347,7 +354,7 @@ html.v-swiss body {
   border-radius: 50%;
   background: var(--w-accent);
   color: var(--w-accent-ink);
-  transition: transform .4s cubic-bezier(.16, 1, .3, 1);
+  transition: transform var(--w-t-move) var(--w-ease);
 }
 
 .w-cta:hover { translate: 0 -2px; box-shadow: 0 20px 36px -16px rgba(10, 10, 10, .6); }
@@ -440,7 +447,7 @@ html.v-swiss body {
 }
 
 .w-tablewrap td {
-  padding: 10px 14px;
+  padding: 8px 14px;
   border-bottom: 1px solid #EDEDED;
   white-space: nowrap;
   overflow: hidden;
@@ -468,12 +475,12 @@ html.v-swiss body {
   color: var(--w-muted);
   cursor: pointer;
   border-bottom: 1px solid var(--w-line-2);
-  transition: color .2s, border-color .2s;
+  transition: color var(--w-t-tint) var(--w-ease-soft), border-color var(--w-t-tint) var(--w-ease-soft);
 }
 
 .w-link:hover { color: var(--w-accent); border-color: var(--w-accent); }
 
-.w-cta:focus-visible, .w-link:focus-visible, .w-nav span:focus-visible {
+.w-cta:focus-visible, .w-link:focus-visible, .w-nav button:focus-visible, .w-nav span:focus-visible {
   outline: 2px solid var(--w-accent);
   outline-offset: 3px;
 }
@@ -487,9 +494,9 @@ html.v-swiss body {
   align-items: center;
   justify-content: space-between;
   padding: 0 clamp(18px, 3.4vw, 44px);
-  font-size: 9.5px;
-  letter-spacing: .16em;
-  color: var(--w-dim);
+  font-size: 10px;
+  letter-spacing: .14em;
+  color: #7C7C7C;
 }
 
 @media (max-width: 900px) {
@@ -500,13 +507,13 @@ html.v-swiss body {
   .w-side { gap: 10px; }
   .w-res-head { flex-direction: column; align-items: flex-start; gap: 6px; }
   .w-tablewrap { max-height: calc(100vh - 430px); }
-  .w-res-foot { flex-wrap: wrap; gap: 10px 14px; }
-  .w-res-foot em { margin-inline-start: 0; }
+  .w-res-foot { flex-wrap: wrap; gap: 8px 12px; }
+  .w-res-foot em { margin-inline-start: 0; flex-basis: 100%; font-size: 10.5px; }
 }
 
 /* ---------- the two earthquake tools, on the same page as تحويل الشيت ---------- */
 
-.w-embedpage { gap: clamp(8px, 1.4vh, 16px); }
+.w-embedpage { gap: clamp(14px, 1.9vh, 22px); }
 .w-embedpage .w-hero { max-width: 700px; }
 .w-embedpage .w-h1 { font-size: clamp(26px, 2.9vw, 44px); margin-top: 12px; }
 .w-embedpage .w-sub { font-size: 13px; max-width: 52ch; margin-top: 10px; }
@@ -542,7 +549,7 @@ html.v-swiss body {
   background: var(--w-surface);
   box-shadow: inset 0 0 0 1px var(--w-line);
   padding: clamp(20px, 2.6vw, 34px);
-  transition: box-shadow .4s, translate .4s cubic-bezier(.16, 1, .3, 1);
+  transition: box-shadow var(--w-t-move) var(--w-ease), translate var(--w-t-move) var(--w-ease);
 }
 .w-embed .drop:hover { translate: 0 -2px; box-shadow: inset 0 0 0 1px rgba(225, 37, 27, .35); }
 .w-embed .drop.drag { box-shadow: inset 0 0 0 2px var(--w-accent); }
@@ -558,7 +565,7 @@ html.v-swiss body {
   font: inherit;
   font-size: 15px;
   box-shadow: 0 16px 32px -16px rgba(10, 10, 10, .55);
-  transition: translate .4s cubic-bezier(.16, 1, .3, 1), box-shadow .4s;
+  transition: translate var(--w-t-move) var(--w-ease), box-shadow var(--w-t-move) var(--w-ease);
 }
 .w-embed .btn:hover { translate: 0 -2px; box-shadow: 0 22px 40px -18px rgba(10, 10, 10, .6); }
 .w-embed .btn.ghost { background: var(--w-surface); color: var(--w-ink); box-shadow: none; }
@@ -639,7 +646,7 @@ html.v-swiss body {
   .w-res { align-items: flex-start; padding-block: 6px 14px; }
   .w-panel { max-height: none; }
 
-  .w-tablewrap { overflow: auto; max-height: 56vh; -webkit-overflow-scrolling: touch; }
+  .w-tablewrap { overflow: auto; max-height: calc(100vh - 520px); -webkit-overflow-scrolling: touch; }
   .w-tablewrap table { min-width: 620px; }
 }
 
@@ -1030,7 +1037,7 @@ html.v-swiss body {
 /* compact result scale, so the page fits one screen without shrinking the table */
 .w-embedpage .w-hero { gap: 6px; }
 .w-embedpage .w-pill { padding: 5px 12px; font-size: 10.5px; }
-.w-embedpage .w-h1 { font-size: clamp(20px, 1.9vw, 28px) !important; margin-top: 6px; }
+.w-embedpage .w-h1 { font-size: clamp(22px, 2.4vw, 32px) !important; margin-top: 8px; }
 .w-embedpage .w-sub { font-size: 11.5px !important; margin-top: 6px; }
 .w-embed .toprow h1 { font-size: 18px !important; }
 .w-embed .foot { padding-top: 6px !important; }
@@ -1056,8 +1063,8 @@ html.v-swiss body {
   .w-embed .tablecard tbody tr:nth-child(n + 3) { display: none; }
 }
 @media (max-width: 700px) {
-  .w-embedpage .w-h1 { font-size: 19px !important; }
-  .w-embedpage .w-pill { display: none; }
+  .w-embedpage .w-h1 { font-size: clamp(23px, 6.2vw, 26px) !important; }
+  .w-embedpage .w-pill { padding: 5px 12px; font-size: 10.5px; }
   .w-embed .toprow h1 { font-size: 16px !important; }
   .w-embed .stats .stat { padding: 6px 9px !important; }
   .w-embed .stats .stat .v { font-size: 16px !important; }
@@ -1105,8 +1112,7 @@ html.v-swiss body {
 }
 
 @media (max-height: 820px) {
-  .w-embedpage .w-h1 { font-size: 20px !important; }
-  .w-embedpage .w-pill { display: none; }
+  .w-embedpage .w-h1 { font-size: 24px !important; }
   .w-embed .stats .stat { padding: 5px 9px !important; }
   .w-embed .seismo-plot { height: 46px !important; }
   .w-embed .earthquake-alert { padding: 6px 10px !important; }
@@ -1665,6 +1671,11 @@ html.v-swiss body {
   backdrop-filter: blur(16px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
   z-index: 60 !important;
+  transition: box-shadow var(--w-t-surface) var(--w-ease), background var(--w-t-surface) var(--w-ease) !important;
+}
+
+.w-nav.is-open {
+  box-shadow: 0 20px 46px -24px rgba(28, 38, 32, .42), inset 0 1px 0 #FFFFFF !important;
 }
 
 .w-nav button {
@@ -1679,7 +1690,7 @@ html.v-swiss body {
   color: #6B6F6C !important;
   font-size: 12.5px !important;
   transform: none !important;
-  transition: padding .44s cubic-bezier(.22, 1, .36, 1), background .3s ease, color .3s ease !important;
+  transition: padding var(--w-t-surface) var(--w-ease), background var(--w-t-tint) var(--w-ease-soft), color var(--w-t-tint) var(--w-ease-soft) !important;
 }
 .w-nav button:hover { background: rgba(244, 245, 243, .9) !important; color: #1B1F1C !important; transform: none !important; }
 .w-nav button::after { content: none !important; }
@@ -1690,7 +1701,7 @@ html.v-swiss body {
   height: 6px;
   border-radius: 50%;
   background: #C7C9C5;
-  transition: background .3s ease, transform .44s cubic-bezier(.22, 1, .36, 1);
+  transition: background var(--w-t-tint) var(--w-ease-soft), transform var(--w-t-surface) var(--w-ease);
 }
 
 .w-nav-label {
@@ -1699,7 +1710,12 @@ html.v-swiss body {
   overflow: hidden;
   opacity: 0;
   white-space: nowrap;
-  transition: max-width .44s cubic-bezier(.22, 1, .36, 1), opacity .26s ease, margin-inline-start .44s cubic-bezier(.22, 1, .36, 1);
+  transition: max-width var(--w-t-surface) var(--w-ease), opacity .22s var(--w-ease-soft), margin-inline-start var(--w-t-surface) var(--w-ease);
+}
+
+/* opening: the names fade in behind the widening pill, not on top of it */
+.w-nav.is-open .w-nav-label {
+  transition: max-width var(--w-t-surface) var(--w-ease), opacity .34s var(--w-ease-soft) .16s, margin-inline-start var(--w-t-surface) var(--w-ease);
 }
 
 .w-nav button.on {
@@ -1708,11 +1724,11 @@ html.v-swiss body {
   color: #1B1F1C !important;
 }
 .w-nav button.on .w-nav-dot { background: #E1251B; transform: scale(1.18); }
-.w-nav button.on .w-nav-label { max-width: 12em; margin-inline-start: 8px; opacity: 1; }
+.w-nav button.on .w-nav-label { max-width: 6em; margin-inline-start: 8px; opacity: 1; }
 
 /* Hover opens the island; leaving closes it. On touch the is-open class does
    the same job, and a tap outside puts it back. */
-.w-nav.is-open .w-nav-label { max-width: 12em; margin-inline-start: 8px; opacity: 1; }
+.w-nav.is-open .w-nav-label { max-width: 6em; margin-inline-start: 8px; opacity: 1; }
 .w-nav.is-open button { padding: 0 14px 0 12px !important; }
 .w-nav.is-open button.on { background: #F4F5F3 !important; color: #1B1F1C !important; }
 
@@ -1730,4 +1746,11 @@ html.v-swiss body {
     margin-inline: auto !important;
     max-width: 100% !important;
   }
+}
+
+/* narrow screens: the three step chips keep one row instead of wrapping 2 + 1 */
+@media (max-width: 700px) {
+  .w-embed .steps { gap: 6px; }
+  .w-embed .steps li { padding: 6px 10px; gap: 6px; font-size: 11px; }
+  .w-embed .steps .num { width: 18px; height: 18px; font-size: 9.5px; }
 }
