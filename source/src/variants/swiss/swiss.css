@@ -1436,3 +1436,31 @@ html.v-swiss body {
 @media (prefers-reduced-motion: reduce) {
   .w-nav *, .w-nav *::before, .w-nav *::after { transition-duration: .01ms !important; }
 }
+
+
+/* Visibility/accessibility hotfix: the original mobile rule hid .w-nav below 900px. */
+.w-top { position: relative !important; overflow: visible !important; z-index: 50 !important; }
+.w-nav {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  z-index: 100 !important;
+}
+.w-nav .w-island-trigger { display: flex !important; visibility: visible !important; pointer-events: auto !important; }
+.w-nav .w-island-menu { position: relative; z-index: 101; }
+@media (max-width: 900px) {
+  .w-top { height: auto !important; min-height: 76px !important; flex-wrap: wrap !important; justify-content: space-between !important; padding-block: 10px !important; row-gap: 8px !important; }
+  .w-nav {
+    display: block !important;
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    order: 3 !important;
+    flex: 0 0 100% !important;
+    width: max-content !important;
+    max-width: calc(100vw - 28px) !important;
+    margin: 0 auto !important;
+  }
+  .w-nav .w-island-trigger { margin: 0 auto !important; }
+}
