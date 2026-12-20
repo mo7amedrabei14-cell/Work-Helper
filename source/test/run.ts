@@ -361,9 +361,9 @@ async function main() {
 
   // A southern/western coordinate must keep its negative sign.
   const southernWestEvent = parseDelimitedText(
-    'web_scraper_order\\tweb_scraper_start_url\\tDate-Time\\tLocation\\tRawData\\n' +
-    '1\\thttps://example.test/event\\t\\t\\t"2026-12-20 02:00:00 UTC 7 km2.2 Ml12.5°S, 45.25°W5 km from Test City, Egypt9 km SW of Test PointTime Error:"',
-    '\\t'
+    'web_scraper_order\tweb_scraper_start_url\tDate-Time\tLocation\tRawData\n' +
+    '1\thttps://example.test/event\t\t\t"2026-12-20 02:00:00 UTC 7 km2.2 Ml12.5°S, 45.25°W5 km from Test City, Egypt9 km SW of Test PointTime Error:"',
+    '\t'
   );
   const southernWestDetection = detectEgyptEarthquakeHeaders(southernWestEvent);
   assert.ok(southernWestDetection.mapping);
@@ -373,12 +373,12 @@ async function main() {
 
   // A Web Scraper TSV can contain quoted multi-line RawData and doubled quotes.
   const multilineScraperText =
-    'web_scraper_order\\tweb_scraper_start_url\\tDate-Time\\tLocation\\tRawData\\n' +
-    '1\\thttps://example.test/event\\t\\t\\t"Events\\n<link href=""styles.css"">\\n2026-12-20 02:00:00 UTC 7 km2.2 Ml12.5°S, 45.25°W5 km from Test City, Egypt9 km SW of Test PointTime Error:"';
-  const multilineScraperRows = parseDelimitedText(multilineScraperText, '\\t');
+    'web_scraper_order\tweb_scraper_start_url\tDate-Time\tLocation\tRawData\n' +
+    '1\thttps://example.test/event\t\t\t"Events\n<link href=""styles.css"">\n2026-12-20 02:00:00 UTC 7 km2.2 Ml12.5°S, 45.25°W5 km from Test City, Egypt9 km SW of Test PointTime Error:"';
+  const multilineScraperRows = parseDelimitedText(multilineScraperText, '\t');
   assert.equal(multilineScraperRows.length, 2, 'quoted multi-line RawData must stay in one record');
   assert.equal(multilineScraperRows[1].length, 5, 'TSV columns must stay aligned around multiline RawData');
-  assert.ok(String(multilineScraperRows[1][4]).includes('\\n<link href="styles.css">'));
+  assert.ok(String(multilineScraperRows[1][4]).includes('\n<link href="styles.css">'));
 
 
   assert.deepEqual(
