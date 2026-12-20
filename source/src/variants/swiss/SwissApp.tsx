@@ -55,6 +55,7 @@ export default function SwissApp() {
   const [view, setView] = useState<'upload' | 'result'>('upload');
   const [section, setSection] = useState<string>(readSection);
   const [entered, setEntered] = useState(false);
+  const [islandOpen, setIslandOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.add('v-swiss');
@@ -131,19 +132,37 @@ export default function SwissApp() {
           <b>Work Helper</b>
           <em>PERSONAL WORKSPACE</em>
         </div>
-        <nav className="w-nav" aria-label="التنقل بين أدوات Work Helper">
-          <span className="w-nav-led" aria-hidden="true" />
-          {NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={item.id === section ? 'on' : ''}
-              aria-current={item.id === section ? 'page' : undefined}
-              onClick={() => { window.location.hash = '/' + item.id; setSection(item.id); }}
-            >
-              <span>{item.title}</span>
-            </button>
-          ))}
+        <nav className={'w-nav' + (islandOpen ? ' is-open' : '')} aria-label="التنقل بين أدوات Work Helper">
+          <button
+            className="w-island-trigger"
+            type="button"
+            aria-expanded={islandOpen}
+            aria-label={islandOpen ? 'إغلاق قائمة الصفحات' : 'فتح قائمة الصفحات'}
+            onClick={() => setIslandOpen((open) => !open)}
+          >
+            <span className="w-island-live" aria-hidden="true"><i /></span>
+            <span className="w-island-current">{NAV.find((item) => item.id === section)?.title}</span>
+            <span className="w-island-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div className="w-island-menu" aria-hidden={!islandOpen}>
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={item.id === section ? 'on' : ''}
+                aria-current={item.id === section ? 'page' : undefined}
+                tabIndex={islandOpen ? 0 : -1}
+                onClick={() => {
+                  window.location.hash = '/' + item.id;
+                  setSection(item.id);
+                  setIslandOpen(false);
+                }}
+              >
+                <span>{item.title}</span>
+                {item.id === section && <i className="w-island-check" aria-hidden="true">✓</i>}
+              </button>
+            ))}
+          </div>
         </nav>
         <span className="w-user">Mohamed Rabea</span>
       </header>
