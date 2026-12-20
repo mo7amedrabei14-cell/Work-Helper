@@ -124,8 +124,9 @@ export default function EgyptEarthquakesTool() {
               <div className="dropbody">
                 <div className="icontray">
                   <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M3 12h3l2-5 4 10 2-5h2l1.5 3H21" />
-                    <circle cx="12" cy="12" r="10" opacity=".2" />
+                    <path d="M12 2.8 20 7v10l-8 4.2L4 17V7z" />
+                    <path d="m4 7 8 4.2L20 7M12 11.2v10" />
+                    <path d="m8.1 4.9 7.8 4.2" />
                   </svg>
                 </div>
                 <h2>ارفع ملف زلازل مصر هنا</h2>
@@ -154,7 +155,7 @@ export default function EgyptEarthquakesTool() {
 
           <ol className="steps rise">
             <li className={phase === 'error' ? '' : 'on'}><span className="num">1</span> ارفع الشيت</li>
-            <li className={phase === 'error' ? 'on' : ''}><span className="num">2</span> راجع النتيجة</li>
+            <li className={phase === 'error' ? 'on' : ''}><span className="num">2</span> راجع البيانات</li>
             <li><span className="num">3</span> نزّل الملف</li>
           </ol>
         </>
