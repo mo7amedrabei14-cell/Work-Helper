@@ -153,10 +153,10 @@ function chooseDelimiter(text: string): string {
 }
 
 /** CSV/TSV parser that respects quoted fields and tabs/commas inside region names. */
-export function parseDelimitedText(input: string): unknown[][] {
+export function parseDelimitedText(input: string, delimiterOverride?: string): unknown[][] {
   const text = input.replace(/^\uFEFF/, '');
   if (!text.trim()) return [];
-  const delimiter = chooseDelimiter(text);
+  const delimiter = delimiterOverride || chooseDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
