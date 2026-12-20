@@ -17,7 +17,7 @@ export default function Rail({ active, onSelect }: Props) {
         </span>
       </div>
 
-      <nav className="rail-tools" aria-label="أدوات Work Helper">
+      <nav className="rail-tools" aria-label="التنقل بين أدوات Work Helper">
         {TOOLS.map((tool) => {
           const Icon = tool.icon;
           return (
