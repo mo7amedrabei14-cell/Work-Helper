@@ -128,7 +128,7 @@ export function detectEgyptEarthquakeHeaders(rows: unknown[][]): EgyptEarthquake
       cellText(value).toUpperCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
     );
     const rawData = headers.findIndex((value) =>
-      ['RAWDATA', 'RAW DATA', 'RAW DATA TEXT'].includes(value.replace(/\s/g, ''))
+      ['RAWDATA', 'RAWDATATEXT'].includes(value.replace(/\s/g, ''))
     );
     if (rawData >= 0) {
       const dateTime = headers.findIndex((value) => ['DATE TIME', 'DATETIME'].includes(value));
@@ -306,7 +306,7 @@ export function parseEgyptWebScraperRawData(value: unknown): ParsedWebScraperEve
     ? raw.slice(datetimeMatch.index! + datetimeMatch[0].length)
     : raw;
   const measurements = afterDate.match(
-    /^\s*(\d+(?:\.\d+)?)\s*km\s*(\d+(?:\.\d+)?)\s*([A-Za-z]{1,4})\b/i
+    /^\s*(\d+(?:\.\d+)?)\s*km\s*(\d+(?:\.\d+)?)\s*([A-Za-z]{1,4})/i
   );
 
   const coordinateMatch = raw.match(
@@ -327,7 +327,7 @@ export function parseEgyptWebScraperRawData(value: unknown): ParsedWebScraperEve
     const afterCoordinates = raw.slice(
       coordinateMatch.index! + coordinateMatch[0].length
     );
-    const metadata = /\b(?:Time Error|Analysis Type|Time RMS|Num\.?\s*Stations|Depth Error|Reference Elevation|Max\.?\s*Intensity|Azimuth|Effects Type|Magnitudes|Origin Details)\s*:/i.exec(afterCoordinates);
+    const metadata = /(?:Time Error|Analysis Type|Time RMS|Num\.?\s*Stations|Depth Error|Reference Elevation|Max\.?\s*Intensity|Azimuth|Effects Type|Magnitudes|Origin Details)\s*:/i.exec(afterCoordinates);
     const locationText = (metadata
       ? afterCoordinates.slice(0, metadata.index)
       : afterCoordinates).trim();
