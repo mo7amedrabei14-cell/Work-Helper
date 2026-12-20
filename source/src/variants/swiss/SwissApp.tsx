@@ -54,8 +54,9 @@ export default function SwissApp() {
   const sheet = useMissionSheet();
   const [view, setView] = useState<'upload' | 'result'>('upload');
   const [section, setSection] = useState<string>(readSection);
-  const [entered, setEntered] = useState(false);
   const [islandOpen, setIslandOpen] = useState(false);
+  const islandRef = useRef<HTMLElement>(null);
+  const [entered, setEntered] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.add('v-swiss');
@@ -120,42 +121,53 @@ export default function SwissApp() {
     return () => ctx.revert();
   }, [section, entered]);
 
+  // Touch has no hover: a tap opens the island, a tap anywhere else closes it.
+  useEffect(() => {
+    if (!islandOpen) return;
+    const onDown = (event: PointerEvent) => {
+      if (islandRef.current && !islandRef.current.contains(event.target as Node)) setIslandOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [islandOpen]);
+
   return (
     <div className={'v-root v-swiss' + (entered ? ' entered' : '')}>
 
       {entered && (
-      <nav className={'w-nav' + (islandOpen ? ' is-open' : '')} aria-label="التنقل بين أدوات Work Helper">
+        <nav
+          className={'w-nav' + (islandOpen ? ' is-open' : '')}
+          ref={islandRef}
+          aria-label="التنقل بين أدوات Work Helper"
+          onClick={() => { if (!islandOpen) setIslandOpen(true); }}
+          onPointerEnter={(event) => { if (event.pointerType === 'mouse') setIslandOpen(true); }}
+          onPointerLeave={(event) => { if (event.pointerType === 'mouse') setIslandOpen(false); }}
+        >
+          {NAV.map((item) => {
+            const on = item.id === section;
+            return (
               <button
-                className="w-island-trigger"
+                key={item.id}
                 type="button"
-                aria-expanded={islandOpen}
-                aria-label={islandOpen ? 'إغلاق قائمة الصفحات' : 'فتح قائمة الصفحات'}
-                onClick={() => setIslandOpen((open) => !open)}
+                className={on ? 'on' : ''}
+                aria-current={on ? 'page' : undefined}
+                aria-label={item.title}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  // Tapping the page you are already on opens the island instead
+                  // of reloading it; tapping another page goes there and closes.
+                  if (on) { setIslandOpen((open) => !open); return; }
+                  window.location.hash = '/' + item.id;
+                  setSection(item.id);
+                  setIslandOpen(false);
+                }}
               >
-                <span className="w-island-live" aria-hidden="true"><i /></span>
-                <span className="w-island-current">{NAV.find((item) => item.id === section)?.title}</span>
-                <span className="w-island-chevron" aria-hidden="true">⌄</span>
+                <i className="w-nav-dot" aria-hidden="true" />
+                <span className="w-nav-label">{item.title}</span>
               </button>
-              <div className="w-island-menu" aria-hidden={!islandOpen}>
-                {NAV.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={item.id === section ? 'on' : ''}
-                    aria-current={item.id === section ? 'page' : undefined}
-                    tabIndex={islandOpen ? 0 : -1}
-                    onClick={() => {
-                      window.location.hash = '/' + item.id;
-                      setSection(item.id);
-                      setIslandOpen(false);
-                    }}
-                  >
-                    <span>{item.title}</span>
-                    {item.id === section && <i className="w-island-check" aria-hidden="true">✓</i>}
-                  </button>
-                ))}
-              </div>
-            </nav>
+            );
+          })}
+        </nav>
       )}
       {!entered ? (
         <Intro onEnter={() => setEntered(true)} />
