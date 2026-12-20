@@ -11,6 +11,7 @@ import {
 export interface EgyptEarthquakeReadyData {
   fileName: string;
   sheetName: string;
+  sourceType?: 'athena' | 'web-scraper';
   result: EgyptEarthquakeResult;
 }
 
@@ -83,7 +84,9 @@ export default function ResultScreen({ data, onReset }: Props) {
       </div>
 
       <p className="earthquake-source rise">
-        ورقة المصدر: <bdi>{sheetName}</bdi> · تم استخدام <bdi>major place</bdi> للموقع، مع الرجوع إلى <bdi>place</bdi> عند الحاجة.
+        المصدر المكتشف تلقائيًا: <bdi>{data.sourceType === 'web-scraper' ? 'Web Scraper' : 'Athena'}</bdi>
+        {' '}· ورقة المصدر: <bdi>{sheetName}</bdi>
+        {' '}· تم استخدام <bdi>major place</bdi> للموقع، مع الرجوع إلى <bdi>place</bdi> عند الحاجة.
       </p>
 
       <div className="stats rise">
