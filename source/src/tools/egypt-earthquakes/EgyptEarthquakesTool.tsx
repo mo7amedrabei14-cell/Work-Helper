@@ -46,6 +46,7 @@ export default function EgyptEarthquakesTool() {
       setData({
         fileName: file.name,
         sheetName: source.sheetName,
+        sourceType: detection.mapping.sourceType ?? 'athena',
         result,
       });
       setPhase('ready');
@@ -92,7 +93,7 @@ export default function EgyptEarthquakesTool() {
           <header className="rise">
             <h1>زلازل مصر</h1>
             <p className="sub">
-              ارفع تصدير Athena، وهنحوّل التاريخ والتوقيت والعمق والقوة والموقع والإحداثيات للتنسيق المطلوب.
+              ارفع تصدير Athena المعتاد أو ملف Web Scraper؛ هنتعرف على المصدر تلقائيًا ونطلع نفس التنسيق.
             </p>
           </header>
 
@@ -128,7 +129,7 @@ export default function EgyptEarthquakesTool() {
                   </svg>
                 </div>
                 <h2>ارفع ملف زلازل مصر هنا</h2>
-                <p className="hint">Excel أو CSV أو TSV · هنقرأ أعمدة Athena تلقائيًا</p>
+                <p className="hint">Excel أو CSV أو TSV · اكتشاف تلقائي لمصدر Athena أو Web Scraper</p>
                 <button
                   type="button"
                   className="btn"
