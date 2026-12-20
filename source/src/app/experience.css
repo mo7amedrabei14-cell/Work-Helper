@@ -94,32 +94,61 @@ body {
   font: 600 9px/1.2 ui-sans-serif, system-ui, sans-serif;
   letter-spacing: .14em;
 }
-.rail-tools { display: flex; align-items: center; gap: 8px; }
+.rail-tools {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 430px);
+  padding: 6px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(31,38,34,.97), rgba(13,18,15,.98));
+  box-shadow: 0 15px 36px -20px rgba(8,18,13,.62), 0 3px 9px rgba(12,24,17,.13), inset 0 1px 0 rgba(255,255,255,.10);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+.rail-tools::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  margin-inline: 7px 4px;
+  border-radius: 50%;
+  background: #68D7A5;
+  box-shadow: 0 0 0 3px rgba(104,215,165,.12), 0 0 12px rgba(104,215,165,.72);
+}
 .tool {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
+  min-width: 42px;
   width: auto;
   height: 42px;
-  padding: 0 15px;
-  color: var(--ink-2);
+  padding: 0 14px;
+  color: rgba(240,247,242,.68);
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 999px;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 550;
+  white-space: nowrap;
   transition: transform .28s var(--ease), background .28s, color .28s, border-color .28s, box-shadow .28s;
 }
-.tool svg { width: 19px; height: 19px; flex: 0 0 auto; }
-.tool:hover { color: var(--ink); background: rgba(255,255,255,.78); transform: translateY(-2px); }
+.tool svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.tool:hover { color: #FFFFFF; background: rgba(255,255,255,.09); }
 .tool.on {
-  color: var(--accent-ink);
-  background: rgba(255,255,255,.92);
-  border-color: rgba(23, 107, 88, .12);
-  box-shadow: 0 5px 18px -14px rgba(18, 75, 58, .55), 0 1px 2px rgba(20,40,32,.04);
+  color: #F4FFF8;
+  background: linear-gradient(180deg, rgba(71,157,119,.34), rgba(40,113,82,.25));
+  border-color: rgba(128,218,174,.24);
+  box-shadow: 0 4px 16px -11px rgba(70,202,138,.78), inset 0 1px 0 rgba(255,255,255,.12);
 }
+.tool.on svg { filter: drop-shadow(0 0 5px rgba(113,226,171,.32)); }
 .rail-author {
   display: flex;
   align-items: center;
@@ -635,17 +664,31 @@ td.name { color: #4B5A53; }
   .rail {
     width: calc(100% - 28px);
     min-height: 76px;
-    height: auto;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 12px 0;
+    height: 76px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 0;
   }
   .brand-lockup { min-width: 0; }
   .brand-lockup > svg { width: 36px; height: 36px; }
-  .brand-copy small { display: none; }
-  .rail-tools { margin-inline-start: auto; }
-  .tool { width: 40px; height: 40px; padding: 0; }
+  .brand-copy { display: none; }
+  .rail-tools {
+    max-width: calc(100% - 58px);
+    gap: 2px;
+    padding: 5px;
+  }
+  .rail-tools::before { width: 5px; height: 5px; flex-basis: 5px; margin-inline: 5px 2px; }
+  .tool { min-width: 36px; width: 36px; height: 38px; padding: 0; gap: 6px; }
   .tool-label { display: none; }
+  .tool.on { width: auto; min-width: 0; max-width: 148px; padding: 0 11px; }
+  .tool.on .tool-label {
+    display: block;
+    max-width: 108px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10.5px;
+  }
+  .tool svg { width: 17px; height: 17px; }
   .rail-author { display: none; }
   main.page { width: calc(100% - 32px); min-height: calc(100vh - 76px); padding: 34px 0 46px; }
   .drop { min-height: 325px; margin-top: 26px; border-radius: 24px; }
@@ -688,6 +731,9 @@ td.name { color: #4B5A53; }
   .intro-bottomline { font-size: 7px; }
 }
 @media (max-width: 390px) {
+  .rail-tools { max-width: calc(100% - 54px); }
+  .tool.on { max-width: 126px; padding-inline: 9px; }
+  .tool.on .tool-label { max-width: 88px; font-size: 9.5px; }
   .intro-visual { transform: scale(.72); margin-top: -27px; margin-bottom: -15px; }
   .intro-title { font-size: 52px; }
   .intro-bottomline span:first-child { letter-spacing: .08em; }
@@ -768,6 +814,70 @@ td.name { color: #4B5A53; }
 
 
 /* ---------- Egypt earthquakes ---------- */
+.egypt-source-card {
+  display: grid;
+  grid-template-columns: minmax(220px, .85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 20px;
+  margin-top: 15px;
+  padding: 15px 18px;
+  border: 1px solid rgba(24,43,36,.09);
+  border-radius: 19px;
+  background: linear-gradient(135deg, rgba(255,255,255,.94), rgba(248,251,249,.88));
+  box-shadow: 0 8px 24px -22px rgba(20,62,43,.30), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.egypt-source-main { min-width: 0; display: grid; gap: 10px; }
+.egypt-source-heading { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.egypt-source-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(23,107,88,.12);
+  border-radius: 13px;
+  color: #176B58;
+  background: linear-gradient(145deg, #FFFFFF, #EAF4EF);
+}
+.egypt-source-icon svg { width: 18px; height: 18px; }
+.egypt-source-title { display: grid; gap: 3px; min-width: 0; }
+.egypt-source-title small, .egypt-source-file small, .egypt-source-note small {
+  color: var(--ink-3);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.egypt-source-title strong { color: var(--ink); font-size: 13px; font-weight: 650; }
+.egypt-source-file {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+  padding-inline-start: 49px;
+}
+.egypt-source-file bdi {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.egypt-source-note {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding-inline-start: 18px;
+  border-inline-start: 1px solid rgba(24,43,36,.10);
+}
+.egypt-source-note p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.egypt-source-note bdi { direction: ltr; unicode-bidi: isolate; }
+
 .egypt-earthquake-rule {
   margin-top: 15px;
   padding: 11px 14px;
@@ -801,6 +911,9 @@ td.name { color: #4B5A53; }
   unicode-bidi: isolate;
 }
 @media (max-width: 680px) {
+  .egypt-source-card { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; }
+  .egypt-source-file { padding-inline-start: 49px; }
+  .egypt-source-note { padding: 11px 0 0; border-inline-start: 0; border-top: 1px solid rgba(24,43,36,.10); }
   .egypt-earthquake-table { max-height: none; }
   .egypt-earthquake-rule { font-size: 10.5px; }
 }
