@@ -123,38 +123,40 @@ export default function SwissApp() {
   return (
     <div className={'v-root v-swiss' + (entered ? ' entered' : '')}>
 
+      {entered && (
       <nav className={'w-nav' + (islandOpen ? ' is-open' : '')} aria-label="التنقل بين أدوات Work Helper">
-        <button
-          className="w-island-trigger"
-          type="button"
-          aria-expanded={islandOpen}
-          aria-label={islandOpen ? 'إغلاق قائمة الصفحات' : 'فتح قائمة الصفحات'}
-          onClick={() => setIslandOpen((open) => !open)}
-        >
-          <span className="w-island-live" aria-hidden="true"><i /></span>
-          <span className="w-island-current">{NAV.find((item) => item.id === section)?.title}</span>
-          <span className="w-island-chevron" aria-hidden="true">⌄</span>
-        </button>
-        <div className="w-island-menu" aria-hidden={!islandOpen}>
-          {NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={item.id === section ? 'on' : ''}
-              aria-current={item.id === section ? 'page' : undefined}
-              tabIndex={islandOpen ? 0 : -1}
-              onClick={() => {
-                window.location.hash = '/' + item.id;
-                setSection(item.id);
-                setIslandOpen(false);
-              }}
-            >
-              <span>{item.title}</span>
-              {item.id === section && <i className="w-island-check" aria-hidden="true">✓</i>}
-            </button>
-          ))}
-        </div>
-      </nav>
+              <button
+                className="w-island-trigger"
+                type="button"
+                aria-expanded={islandOpen}
+                aria-label={islandOpen ? 'إغلاق قائمة الصفحات' : 'فتح قائمة الصفحات'}
+                onClick={() => setIslandOpen((open) => !open)}
+              >
+                <span className="w-island-live" aria-hidden="true"><i /></span>
+                <span className="w-island-current">{NAV.find((item) => item.id === section)?.title}</span>
+                <span className="w-island-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <div className="w-island-menu" aria-hidden={!islandOpen}>
+                {NAV.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={item.id === section ? 'on' : ''}
+                    aria-current={item.id === section ? 'page' : undefined}
+                    tabIndex={islandOpen ? 0 : -1}
+                    onClick={() => {
+                      window.location.hash = '/' + item.id;
+                      setSection(item.id);
+                      setIslandOpen(false);
+                    }}
+                  >
+                    <span>{item.title}</span>
+                    {item.id === section && <i className="w-island-check" aria-hidden="true">✓</i>}
+                  </button>
+                ))}
+              </div>
+            </nav>
+      )}
       {!entered ? (
         <Intro onEnter={() => setEntered(true)} />
       ) : (
