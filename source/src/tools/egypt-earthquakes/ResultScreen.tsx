@@ -83,11 +83,30 @@ export default function ResultScreen({ data, onReset }: Props) {
         </div>
       </div>
 
-      <p className="earthquake-source rise">
-        المصدر المكتشف تلقائيًا: <bdi>{data.sourceType === 'web-scraper' ? 'Web Scraper' : 'Athena'}</bdi>
-        {' '}· ورقة المصدر: <bdi>{sheetName}</bdi>
-        {' '}· تم استخدام <bdi>major place</bdi> للموقع، مع الرجوع إلى <bdi>place</bdi> عند الحاجة.
-      </p>
+      <section className="egypt-source-card rise" aria-label="معلومات مصدر البيانات">
+        <div className="egypt-source-main">
+          <div className="egypt-source-heading">
+            <span className="egypt-source-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 4.5h9l5 5v10A1.5 1.5 0 0 1 17.5 21h-12A1.5 1.5 0 0 1 4 19.5v-13A2 2 0 0 1 6 4.5Z" />
+                <path d="M14 4.5v5h5M7.5 14h9M7.5 17h6" />
+              </svg>
+            </span>
+            <span className="egypt-source-title">
+              <small>مصدر البيانات المكتشف تلقائيًا</small>
+              <strong>{data.sourceType === 'web-scraper' ? 'Web Scraper' : 'Athena'}</strong>
+            </span>
+          </div>
+          <div className="egypt-source-file">
+            <small>الملف</small>
+            <bdi title={sheetName}>{sheetName}</bdi>
+          </div>
+        </div>
+        <div className="egypt-source-note">
+          <small>طريقة تحديد الموقع</small>
+          <p>الأولوية لـ <bdi>major place</bdi>، ولو مش متاح بنرجع إلى <bdi>place</bdi>.</p>
+        </div>
+      </section>
 
       <div className="stats rise">
         <div className="stat">
