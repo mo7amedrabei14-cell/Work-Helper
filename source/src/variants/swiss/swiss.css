@@ -2082,7 +2082,10 @@ html.v-swiss body {
 @media (max-width: 700px) {
   .w-embed .page.q-page .q-top { gap: 6px; }
   .w-embed .page.q-page .q-meta { font-size: 11px; }
-  .w-embed .page.q-page .q-note { display: none; }
+  .w-embed .page.q-page .q-note { display: block; font-size: 10px; line-height: 1.4; }
+  .w-embed .page.q-page .q-actions .w-cta { padding: 8px 12px 8px 14px; }
+  .w-embed .page.q-page .q-actions .w-ghost { padding: 8px 12px; }
+  .w-embed .page.q-page .q-rule { line-height: 1.45; }
 }
 
 @media (max-height: 760px) {
@@ -2092,4 +2095,41 @@ html.v-swiss body {
 @media (max-height: 760px) {
   .w-embed .page.q-page .q-table th,
   .w-embed .page.q-page .q-table td { padding: 5px 9px; }
+}
+
+/* a phone: the card layout must not inherit the table's natural width */
+@media (max-width: 700px) {
+  .w-embed .page.q-page .q-table colgroup { display: none !important; }
+  .w-embed .page.q-page .q-table table { display: block !important; width: 100% !important; table-layout: auto !important; }
+  .w-embed .page.q-page .q-table tbody { display: block !important; width: 100% !important; }
+  .w-embed .page.q-page .q-table tbody tr { width: 100% !important; box-sizing: border-box; }
+  .w-embed .page.q-page .q-table td { min-width: 0; width: auto; }
+}
+@media (max-width: 700px) {
+  .w-embed .page.q-page .q-table table { min-width: 0 !important; }
+}
+@media (max-width: 700px) {
+  .w-embed .page.q-page .q-meta-note { display: none; }
+  .w-embed .page.q-page .q-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .w-embed .page.q-page .q-table td { flex-wrap: wrap; }
+  .w-embed .page.q-page .q-table td::before { min-width: 0; }
+}
+@media (max-width: 700px) {
+  .w-embed .page.q-page .q-table tbody tr { padding: 6px 10px !important; }
+  .w-embed .page.q-page .q-table tbody td { line-height: 1.3; }
+}
+
+/* the upload card: give the row count room to breathe beside the last step */
+.w-embed .drop .q-prog { width: min(430px, 100%); gap: 12px; }
+/* the label takes exactly its own width, the track keeps the rest of the row */
+.w-embed .drop .q-prog b { flex: 0 0 auto; max-width: 62%; }
+.w-embed .drop .q-prog .w-prog-track { flex: 1 1 auto; min-width: 128px; }
+.w-embed .drop .q-prog .w-prog-rows { margin-inline-start: 5px; }
+
+@media (max-width: 640px) {
+  /* the card is narrow here, but the count still belongs on the line */
+  .w-embed .drop .q-prog .w-prog-rows { display: inline; }
+  .w-embed .drop .q-prog { gap: 9px; }
+  .w-embed .drop .q-prog b { max-width: 66%; font-size: 10.5px; }
+  .w-embed .drop .q-prog .w-prog-track { min-width: 104px; }
 }

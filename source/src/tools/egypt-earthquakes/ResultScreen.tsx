@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import SeismicStrip from '../global-earthquakes/SeismicStrip';
 import { writeXlsx } from '../../lib/excel';
 import {
@@ -20,10 +20,32 @@ interface Props {
   onReset: () => void;
 }
 
-const PREVIEW_ROWS = 3;
+const COL_TOTAL = OUTPUT_COLUMNS.reduce((sum, column) => sum + column.width, 0);
+
+/**
+ * How many preview rows fit. Every section stays visible, so on a short window
+ * or a phone the preview gets shorter instead of anything being hidden.
+ */
+function previewRowsFor(width: number, height: number): number {
+  if (width <= 700) return 1;
+  if (height < 780) return 1;
+  if (height < 880) return 2;
+  return 3;
+}
+
+function usePreviewRows(): number {
+  const [rows, setRows] = useState(() => previewRowsFor(window.innerWidth, window.innerHeight));
+  useEffect(() => {
+    const onResize = () => setRows(previewRowsFor(window.innerWidth, window.innerHeight));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return rows;
+}
 
 export default function ResultScreen({ data, onReset }: Props) {
   const { result, fileName, sheetName } = data;
+  const previewRows = usePreviewRows();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -58,12 +80,13 @@ export default function ResultScreen({ data, onReset }: Props) {
     }
   };
 
-  const preview = result.rows.slice(0, PREVIEW_ROWS);
+  const preview = result.rows.slice(0, previewRows);
+  const sourceLabel = data.sourceType === 'web-scraper' ? 'Web Scraper' : 'Athena';
 
   return (
     <>
-      <div className="toprow rise">
-        <h1>
+      <div className="q-top rise">
+        <h1 className="q-h1">
           الملف جاهز
           <span className="tick" aria-hidden="true">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -83,48 +106,30 @@ export default function ResultScreen({ data, onReset }: Props) {
         </div>
       </div>
 
-      <section className="egypt-source-card rise" aria-label="معلومات مصدر البيانات">
-        <div className="egypt-source-main">
-          <div className="egypt-source-heading">
-            <span className="egypt-source-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 4.5h9l5 5v10A1.5 1.5 0 0 1 17.5 21h-12A1.5 1.5 0 0 1 4 19.5v-13A2 2 0 0 1 6 4.5Z" />
-                <path d="M14 4.5v5h5M7.5 14h9M7.5 17h6" />
-              </svg>
-            </span>
-            <span className="egypt-source-title">
-              <small>مصدر البيانات المكتشف تلقائيًا</small>
-              <strong>{data.sourceType === 'web-scraper' ? 'Web Scraper' : 'Athena'}</strong>
-            </span>
-          </div>
-          <div className="egypt-source-file">
-            <small>الملف</small>
-            <bdi title={sheetName}>{sheetName}</bdi>
-          </div>
-        </div>
-        <div className="egypt-source-note">
-          <small>طريقة تحديد الموقع</small>
-          <p>الأولوية لـ <bdi>major place</bdi>، ولو مش متاح بنرجع إلى <bdi>place</bdi>.</p>
-        </div>
-      </section>
+      <p className="q-meta rise">
+        المصدر: <bdi>{sourceLabel}</bdi> · الورقة: <bdi>{sheetName}</bdi>
+        <span className="q-meta-note"> · الموقع: الأولوية لـ <bdi>major place</bdi>، ولو مش متاح بنرجع إلى <bdi>place</bdi>.</span>
+      </p>
 
-      <div className="stats rise">
-        <div className="stat">
-          <div className="k">الزلازل المحوّلة</div>
-          <div className="v num">{result.rows.length.toLocaleString('en-US')}</div>
+      <div className="q-stats rise">
+        <div className="q-tile">
+          <span className="q-k">الزلازل المحوّلة</span>
+          <span className="q-v num">{result.rows.length.toLocaleString('en-US')}</span>
         </div>
-        <div className="stat">
-          <div className="k">مواقع فارغة</div>
-          <div className="v num">{result.missingLocations.toLocaleString('en-US')}</div>
+        <div className="q-tile">
+          <span className="q-k">مواقع فارغة</span>
+          <span className="q-v num">{result.missingLocations.toLocaleString('en-US')}</span>
         </div>
-        <div className="stat">
-          <div className="k">صفوف مستبعدة</div>
-          <div className="v num">{result.issues.length.toLocaleString('en-US')}</div>
+        <div className="q-tile">
+          <span className="q-k">صفوف مستبعدة</span>
+          <span className="q-v num">{result.issues.length.toLocaleString('en-US')}</span>
         </div>
       </div>
 
+      <SeismicStrip rows={result.rows.map((row) => ({ magnitude: row.mag, depth: row.dis }))} />
+
       {(result.missingLocations > 0 || result.issues.length > 0) && (
-        <section className="earthquake-alert rise" aria-live="polite">
+        <section className="q-review rise" aria-live="polite">
           <h2>مراجعة قبل الاعتماد</h2>
           {result.missingLocations > 0 && (
             <p>هناك {result.missingLocations} صفوف بدون قيمة في <bdi>major place</bdi> و<bdi>place</bdi>؛ ستظل خانة <bdi>location</bdi> فارغة.</p>
@@ -143,16 +148,14 @@ export default function ResultScreen({ data, onReset }: Props) {
         </section>
       )}
 
-      <p className="egypt-earthquake-rule rise">
+      <p className="q-rule rise">
         <bdi>Type of Mag</bdi> محسوب من قيمة <bdi>mag</bdi>: أقل من 1 = <bdi>&lt;1</bdi>، ثم نطاقات <bdi>1:2</bdi> إلى <bdi>6:7</bdi>، و7 أو أكثر = <bdi>≥7</bdi>. القيمة الفارغة تترك التصنيف فارغًا. الوقت مأخوذ من <bdi>datetime</bdi> بتوقيت UTC.
       </p>
 
-      <SeismicStrip rows={result.rows.map((row) => ({ magnitude: row.mag, depth: row.dis }))} />
-
-      <div className="tablecard rise egypt-earthquake-table" dir="rtl">
+      <div className="q-table rise" dir="rtl">
         <table>
           <colgroup>
-            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: `${(column.width / 130) * 100}%` }} />)}
+            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: `${(column.width / COL_TOTAL) * 100}%` }} />)}
           </colgroup>
           <thead>
             <tr>{OUTPUT_COLUMNS.map((column) => <th key={column.key}>{column.header}</th>)}</tr>
@@ -160,11 +163,11 @@ export default function ResultScreen({ data, onReset }: Props) {
           <tbody>
             {preview.map((row, index) => (
               <tr key={index}>
-                <td className="num" data-label="date" data-lead="">{row.date}</td>
+                <td className="num" data-label="date">{row.date}</td>
                 <td className="num" data-label="time">{row.time}</td>
                 <td className="num" data-label="dis">{row.dis}</td>
                 <td className="num" data-label="mag">{row.mag}</td>
-                <td className="egypt-location" data-label="location" data-lead=""><bdi>{row.location}</bdi></td>
+                <td className="q-region" data-label="location"><bdi>{row.location}</bdi></td>
                 <td className="num" data-label="Type of Mag">{row.typeOfMag}</td>
                 <td className="num" data-label="lon">{row.lon}</td>
                 <td className="num" data-label="lat">{row.lat}</td>
@@ -173,18 +176,15 @@ export default function ResultScreen({ data, onReset }: Props) {
           </tbody>
         </table>
       </div>
-      {result.rows.length > PREVIEW_ROWS && (
-        <p className="earthquake-source">المعاينة تعرض أول {PREVIEW_ROWS} صف من أصل {result.rows.length.toLocaleString('en-US')}.</p>
+
+      {result.rows.length > previewRows && (
+        <p className="q-note">المعاينة تعرض أول {previewRows} من أصل {result.rows.length.toLocaleString('en-US')} صف، والباقي في الملف.</p>
       )}
 
-      <div className="foot rise">
-        <button type="button" className="btn" onClick={download} disabled={busy}>
-          نزّل ملف Excel
-        </button>
-        <button type="button" className="btn ghost" onClick={copy}>
-          {copied ? 'تم النسخ' : 'نسخ الجدول'}
-        </button>
-        <span className="note">{error}</span>
+      <div className="q-actions rise">
+        <button type="button" className="w-cta" onClick={download} disabled={busy}>نزّل ملف Excel</button>
+        <button type="button" className="w-ghost w-ghost-copy" onClick={copy}>{copied ? 'تم النسخ' : 'نسخ الجدول'}</button>
+        <span className="q-err">{error}</span>
       </div>
     </>
   );

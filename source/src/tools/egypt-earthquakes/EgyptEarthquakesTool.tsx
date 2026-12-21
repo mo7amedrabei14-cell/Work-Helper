@@ -7,7 +7,19 @@ import {
 } from './transform';
 import ResultScreen, { type EgyptEarthquakeReadyData } from './ResultScreen';
 
-type Phase = 'idle' | 'busy' | 'ready' | 'error';
+type Phase = 'idle' | 'busy' | 'handoff' | 'ready' | 'error';
+
+const STAGES = [
+  { key: 'read', label: 'بنقرا الملف' },
+  { key: 'headers', label: 'بندوّر على الأعمدة' },
+  { key: 'transform', label: 'بنحوّل الصفوف' },
+  { key: 'ready', label: 'بنجهز النتيجة' },
+] as const;
+
+type StageKey = (typeof STAGES)[number]['key'];
+
+/** one frame, so the status label can paint before a blocking step starts */
+const tick = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)));
 
 export default function EgyptEarthquakesTool() {
   const [phase, setPhase] = useState<Phase>('idle');
@@ -15,16 +27,27 @@ export default function EgyptEarthquakesTool() {
   const [error, setError] = useState('');
   const [missing, setMissing] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [stage, setStage] = useState<StageKey>('read');
+  const [sourceRows, setSourceRows] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const revealRef = useReveal<HTMLElement>(phase);
+  // keyed on the screen, not on the phase: re-running the entrance on every
+  // phase change made the card fade out and rise back in the moment a file
+  // was picked
+  const revealRef = useReveal<HTMLElement>(phase === 'ready' ? 'result' : 'form');
 
   const handleFile = useCallback(async (file: File) => {
     setPhase('busy');
+    setStage('read');
+    setSourceRows(0);
     setError('');
     setMissing([]);
 
     try {
+      await tick();
       const source = await readEgyptEarthquakeSource(file);
+      setSourceRows(source.rows.length);
+      setStage('headers');
+      await tick();
       const detection = detectEgyptEarthquakeHeaders(source.rows);
       if (!detection.mapping) {
         setMissing(detection.missing);
@@ -32,6 +55,8 @@ export default function EgyptEarthquakesTool() {
         return;
       }
 
+      setStage('transform');
+      await tick();
       const result = transformEgyptEarthquakes(source.rows, detection.mapping);
       if (result.rows.length === 0) {
         setError(
@@ -49,7 +74,9 @@ export default function EgyptEarthquakesTool() {
         sourceType: detection.mapping.sourceType ?? 'athena',
         result,
       });
-      setPhase('ready');
+      setStage('ready');
+      setPhase('handoff');
+      window.setTimeout(() => setPhase('ready'), 420);
     } catch {
       setError('تعذرت قراءة الملف. استخدم ملف Excel أو CSV أو TSV.');
       setPhase('error');
@@ -58,6 +85,8 @@ export default function EgyptEarthquakesTool() {
 
   const reset = () => {
     setPhase('idle');
+    setStage('read');
+    setSourceRows(0);
     setData(null);
     setError('');
     setMissing([]);
@@ -73,8 +102,12 @@ export default function EgyptEarthquakesTool() {
     if (file) void handleFile(file);
   };
 
+  const busy = phase === 'busy' || phase === 'handoff';
+  const stageIndex = Math.max(0, STAGES.findIndex((item) => item.key === stage));
+  const doneCount = phase === 'handoff' ? STAGES.length : stageIndex;
+
   return (
-    <main className="page" ref={revealRef}>
+    <main className="page q-page" ref={revealRef}>
       <input
         ref={inputRef}
         type="file"
@@ -110,7 +143,7 @@ export default function EgyptEarthquakesTool() {
             </section>
           ) : (
             <section
-              className={'drop rise' + (dragging ? ' drag' : '')}
+              className={'drop rise' + (dragging ? ' drag' : '') + (phase === 'handoff' ? ' handing-off' : '')}
               onClick={openPicker}
               onDragOver={(event) => {
                 event.preventDefault();
@@ -119,7 +152,6 @@ export default function EgyptEarthquakesTool() {
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
             >
-              {phase === 'busy' && <div className="busy" />}
               <div className="drop-figure" aria-hidden="true" />
               <div className="dropbody">
                 <div className="icontray">
@@ -130,17 +162,36 @@ export default function EgyptEarthquakesTool() {
                   </svg>
                 </div>
                 <h2>ارفع ملف زلازل مصر هنا</h2>
-                <p className="hint">Excel أو CSV أو TSV · اكتشاف تلقائي لمصدر Athena أو Web Scraper</p>
+                {busy ? (
+                  <div className="w-prog q-prog" role="status" aria-live="polite">
+                    <b>
+                      {STAGES[stageIndex].label}
+                      {sourceRows > 0 && (
+                        <span className="w-prog-rows"> · {sourceRows.toLocaleString('ar-EG')} صف</span>
+                      )}
+                    </b>
+                    <div className="w-prog-track" aria-hidden="true">
+                      {STAGES.map((item, i) => (
+                        <span
+                          key={item.key}
+                          className={'w-prog-seg' + (i < doneCount ? ' done' : '') + (i === doneCount ? ' on' : '')}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="hint">Excel أو CSV أو TSV · اكتشاف تلقائي لمصدر Athena أو Web Scraper</p>
+                )}
                 <button
                   type="button"
                   className="btn"
-                  disabled={phase === 'busy'}
+                  disabled={busy}
                   onClick={(event) => {
                     event.stopPropagation();
                     openPicker();
                   }}
                 >
-                  اختار ملف
+                  {busy ? 'بنجهز…' : 'اختار ملف'}
                 </button>
               </div>
               <p className="privacy">
