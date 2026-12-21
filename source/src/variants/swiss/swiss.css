@@ -228,7 +228,7 @@ html.v-swiss body {
   align-items: center;
   gap: 10px;
   height: 29px;
-  animation: w-prog-in .4s var(--w-ease) .08s both;
+  animation: w-prog-in .12s linear;
 }
 
 .w-prog b {
@@ -1858,4 +1858,238 @@ html.v-swiss body {
   .w-ghost { height: 40px; padding: 0 14px; font-size: 12px; }
   .w-ghost-copy { min-width: 87px; }
   .w-res-foot em { width: 100%; margin-inline-start: 0; text-align: start; }
+}
+
+/* ---------------- earthquake result: one column, one grid ---------------- */
+/* The page used to be a three-column desktop grid with max-height patches that
+   hid rows and paragraphs to fit. Everything here is one flow: header, meta,
+   tiles, chart, review, rule, table, actions - each full width, one gap. */
+
+.w-embed .page.q-page { display: flex; flex-direction: column; gap: 12px; }
+
+.q-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.q-h1 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(17px, 1.5vw, 21px);
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.q-meta { margin: 0; font-size: 11.5px; color: var(--w-dim); }
+
+.q-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.q-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--w-surface);
+  box-shadow: inset 0 0 0 1px var(--w-line);
+}
+.q-k { font-size: 10.5px; letter-spacing: .03em; color: var(--w-muted); line-height: 1.35; }
+.q-v {
+  font-size: clamp(20px, 1.9vw, 26px);
+  font-weight: 500;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.q-review {
+  display: grid;
+  gap: 7px;
+  padding: 14px 18px;
+  border-radius: 24px;
+  background: #FDF0EF;
+  box-shadow: inset 0 0 0 1px rgba(225, 37, 27, .16);
+}
+.q-review h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: var(--w-ink); }
+.q-review p { margin: 0; font-size: 12.5px; line-height: 1.8; color: #7C2B25; }
+.q-review ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: #7C2B25;
+}
+.q-review li { display: inline-flex; align-items: baseline; gap: 6px; }
+.q-review li span { color: rgba(124, 43, 37, .62); }
+
+.q-rule { margin: 0; font-size: 11px; line-height: 1.8; color: var(--w-dim); }
+.q-note { margin: 0; font-size: 11px; color: var(--w-dim); }
+
+.q-table {
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--w-line);
+  overflow: hidden auto;
+}
+.q-table table { width: 100%; border-collapse: collapse; table-layout: auto; }
+.q-table th,
+.q-table td {
+  padding: 9px 10px;
+  font-size: 12px;
+  text-align: start;
+  border-bottom: 1px solid #F1F1F1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.q-table th {
+  background: var(--w-surface);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .03em;
+  color: var(--w-muted);
+  white-space: normal;
+}
+.q-table tbody tr:last-child td { border-bottom: 0; }
+.q-table td.num { font-variant-numeric: tabular-nums; }
+.q-table td.q-region { text-overflow: ellipsis; }
+.q-table tbody tr:hover td { background: rgba(225, 37, 27, .03); }
+
+.q-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.q-err { font-size: 11.5px; color: var(--w-accent); }
+
+@media (max-width: 700px) {
+  .w-embed .page.q-page { gap: 10px; }
+  .q-top { gap: 8px; }
+  .q-h1 { font-size: 16px; }
+  .q-stats { gap: 6px; }
+  .q-tile { padding: 9px 10px; border-radius: 16px; }
+  .q-k { font-size: 9.5px; }
+  .q-v { font-size: 18px; }
+  .q-review { padding: 12px 14px; border-radius: 20px; }
+  .q-review p { font-size: 11.5px; }
+  .q-table { border-radius: 20px; }
+  .q-table table, .q-table thead, .q-table tbody, .q-table tr, .q-table td { display: block; }
+  .q-table thead { display: none; }
+  .q-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 3px 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #F1F1F1;
+  }
+  .q-table tbody tr:last-child { border-bottom: 0; }
+  .q-table td {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    font-size: 11.5px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .q-table td::before {
+    content: attr(data-label);
+    flex: none;
+    min-width: 40px;
+    font-size: 9.5px;
+    color: var(--w-muted);
+  }
+  .q-table td.q-region { grid-column: 1 / -1; }
+  .q-actions { gap: 8px; }
+}
+
+/* Fit one screen on a short window without hiding a single section: the rhythm
+   tightens and the chart gets shorter. The preview row count is decided in the
+   component, so the note always says exactly how many rows are shown. */
+@media (max-height: 760px) {
+  .w-embed .page.q-page { gap: 7px; }
+  .w-embed .page.q-page .q-tile { padding: 9px 14px; border-radius: 16px; }
+  .w-embed .page.q-page .q-v { font-size: clamp(18px, 1.7vw, 22px); }
+  .w-embed .page.q-page .seismo { padding: 10px 16px 8px; gap: 6px; border-radius: 20px; }
+  .w-embed .page.q-page .seismo-plot { height: 54px; }
+  .w-embed .page.q-page .q-review { padding: 11px 16px; gap: 5px; border-radius: 20px; }
+  .w-embed .page.q-page .q-review p { line-height: 1.6; }
+  .w-embed .page.q-page .q-rule { font-size: 10.5px; line-height: 1.6; }
+  .w-embed .page.q-page .q-table th,
+  .w-embed .page.q-page .q-table td { padding: 7px 10px; }
+  .w-embed .page.q-page .q-actions .w-cta { font-size: 14px; padding: 9px 12px 9px 16px; }
+  .w-embed .page.q-page .q-actions .w-ghost { padding: 9px 14px; }
+}
+
+@media (max-width: 700px) {
+  .w-embed .page.q-page .seismo { padding: 8px 12px 4px; gap: 6px; border-radius: 16px; }
+  .w-embed .page.q-page .seismo-plot { height: 44px; }
+  .w-embed .page.q-page .q-rule { font-size: 10px; line-height: 1.55; }
+}
+
+/* the last few pixels: a shorter hero and tighter rhythm on a short window */
+@media (max-height: 760px) {
+  .w-embedpage:has(.q-page) { gap: 10px; }
+  .w-embedpage:has(.q-page) .w-hero { max-width: 640px; }
+  .w-embedpage:has(.q-page) .w-h1 { font-size: clamp(22px, 2.4vw, 32px); margin-top: 6px; }
+  .w-embedpage:has(.q-page) .w-sub { font-size: 12px; margin-top: 6px; }
+  .w-embed .page.q-page { gap: 6px; }
+  .w-embed .page.q-page .q-stats { gap: 6px; }
+  .w-embed .page.q-page .q-tile { padding: 8px 12px; }
+  .w-embed .page.q-page .seismo-plot { height: 44px; }
+  .w-embed .page.q-page .q-table th,
+  .w-embed .page.q-page .q-table td { padding: 6px 9px; }
+  .w-embed .page.q-page .q-note { font-size: 10.5px; }
+}
+
+/* a phone: three fields per line in the preview cards, and a tighter column */
+@media (max-width: 700px) {
+  .w-embedpage:has(.q-page) { gap: 8px; }
+  .w-embedpage:has(.q-page) .w-h1 { font-size: 22px; }
+  .w-embed .page.q-page { gap: 7px; }
+  .w-embed .page.q-page .q-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; padding: 8px 10px; }
+  .w-embed .page.q-page .q-table td { font-size: 10.5px; }
+  .w-embed .page.q-page .q-table td::before { min-width: 30px; font-size: 9px; }
+  .w-embed .page.q-page .q-table td.q-region { grid-column: 1 / -1; }
+}
+
+/* a little more air out of the chart and the review card, so the preview keeps
+   a row at a short window instead of anything being hidden */
+@media (max-height: 760px) {
+  .w-embed .page.q-page .seismo-plot { height: 38px; }
+  .w-embed .page.q-page .q-review { padding: 9px 14px; }
+}
+@media (max-width: 700px) {
+  .w-embed .page.q-page .seismo-plot { height: 36px; }
+  .w-embed .page.q-page .q-review { padding: 10px 12px; }
+  .w-embed .page.q-page .q-table tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .w-embed .page.q-page .q-table td { font-size: 10px; }
+  .w-embed .page.q-page .q-table td::before { min-width: 26px; font-size: 8.5px; }
+}
+
+/* the earthquake upload carries the same status row, and leaves the same way:
+   the finished track stays on the card while it fades out */
+.w-embed .drop .q-prog { width: min(340px, 100%); margin: 2px auto 6px; }
+.w-embed .drop.handing-off {
+  /* !important: the reveal tween leaves an inline opacity on .rise, and the
+     card has to fade from its finished state, not fight that inline style */
+  opacity: 0 !important;
+  translate: 0 -10px;
+  filter: blur(6px);
+  pointer-events: none;
+  transition: opacity .38s ease, translate .38s ease, filter .38s ease;
+}
+
+/* a phone: shave the last few pixels so the result still fits one screen */
+@media (max-width: 700px) {
+  .w-embed .page.q-page .q-top { gap: 6px; }
+  .w-embed .page.q-page .q-meta { font-size: 11px; }
+  .w-embed .page.q-page .q-note { display: none; }
+}
+
+@media (max-height: 760px) {
+  .w-embed .page.q-page .q-review { padding: 8px 13px; }
+  .w-embed .page.q-page .q-note { font-size: 10px; }
+}
+@media (max-height: 760px) {
+  .w-embed .page.q-page .q-table th,
+  .w-embed .page.q-page .q-table td { padding: 5px 9px; }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import SeismicStrip from './SeismicStrip';
 import { writeXlsx } from '../../lib/excel';
 import {
@@ -19,10 +19,32 @@ interface Props {
   onReset: () => void;
 }
 
-const PREVIEW_ROWS = 3;
+const COL_TOTAL = OUTPUT_COLUMNS.reduce((sum, column) => sum + column.width, 0);
+
+/**
+ * How many preview rows fit. The page keeps every section visible, so on a short
+ * window or a phone the preview gets shorter instead of anything being hidden.
+ */
+function previewRowsFor(width: number, height: number): number {
+  if (width <= 700) return 1;
+  if (height < 780) return 1;
+  if (height < 880) return 2;
+  return 3;
+}
+
+function usePreviewRows(): number {
+  const [rows, setRows] = useState(() => previewRowsFor(window.innerWidth, window.innerHeight));
+  useEffect(() => {
+    const onResize = () => setRows(previewRowsFor(window.innerWidth, window.innerHeight));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return rows;
+}
 
 export default function ResultScreen({ data, onReset }: Props) {
   const { result, fileName, sheetName } = data;
+  const previewRows = usePreviewRows();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,15 +79,16 @@ export default function ResultScreen({ data, onReset }: Props) {
     }
   };
 
-  const preview = result.rows.slice(0, PREVIEW_ROWS);
+  const preview = result.rows.slice(0, previewRows);
   const countryLabel = result.unmappedRegions.length === 0
     ? 'كل المناطق لها تطابق'
     : `${result.unmappedRegions.length} منطقة تحتاج مراجعة`;
+  const unmappedCount = result.unmappedRegions.reduce((sum, item) => sum + item.count, 0);
 
   return (
     <>
-      <div className="toprow rise">
-        <h1>
+      <div className="q-top rise">
+        <h1 className="q-h1">
           البيانات جاهزة
           <span className="tick" aria-hidden="true">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -85,27 +108,27 @@ export default function ResultScreen({ data, onReset }: Props) {
         </div>
       </div>
 
-      <p className="earthquake-source rise">ورقة المصدر: <bdi>{sheetName}</bdi></p>
+      <p className="q-meta rise">ورقة المصدر: <bdi>{sheetName}</bdi></p>
 
-      <div className="stats rise">
-        <div className="stat">
-          <div className="k">الزلازل المحوّلة</div>
-          <div className="v num">{result.rows.length.toLocaleString('en-US')}</div>
+      <div className="q-stats rise">
+        <div className="q-tile">
+          <span className="q-k">الزلازل المحوّلة</span>
+          <span className="q-v num">{result.rows.length.toLocaleString('en-US')}</span>
         </div>
-        <div className="stat">
-          <div className="k">مناطق غير معروفة</div>
-          <div className="v num">{result.unmappedRegions.reduce((sum, item) => sum + item.count, 0).toLocaleString('en-US')}</div>
+        <div className="q-tile">
+          <span className="q-k">مناطق غير معروفة</span>
+          <span className="q-v num">{unmappedCount.toLocaleString('en-US')}</span>
         </div>
-        <div className="stat">
-          <div className="k">صفوف مستبعدة</div>
-          <div className="v num">{result.issues.length.toLocaleString('en-US')}</div>
+        <div className="q-tile">
+          <span className="q-k">صفوف مستبعدة</span>
+          <span className="q-v num">{result.issues.length.toLocaleString('en-US')}</span>
         </div>
       </div>
 
       <SeismicStrip rows={result.rows} />
 
       {(result.unmappedRegions.length > 0 || result.issues.length > 0) && (
-        <section className="earthquake-alert rise" aria-live="polite">
+        <section className="q-review rise" aria-live="polite">
           <h2>مراجعة قبل الاعتماد</h2>
           {result.unmappedRegions.length > 0 && (
             <>
@@ -132,14 +155,14 @@ export default function ResultScreen({ data, onReset }: Props) {
         </section>
       )}
 
-      <p className="earthquake-rule rise">
+      <p className="q-rule rise">
         الحالة: أقل من 5 = <bdi>4 ≥ 5</bdi>، و5 أو أكثر = <bdi>Up To 5 Mg</bdi>. العمود 6: أكبر من 5.9 = <bdi>Up To 6 Mg</bdi>. الخلية الفارغة في القوة تترك الحقول الثلاثة فارغة.
       </p>
 
-      <div className="tablecard rise earthquake-table">
+      <div className="q-table rise">
         <table>
           <colgroup>
-            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: `${(column.width / 184) * 100}%` }} />)}
+            {OUTPUT_COLUMNS.map((column) => <col key={column.key} style={{ width: `${(column.width / COL_TOTAL) * 100}%` }} />)}
           </colgroup>
           <thead>
             <tr>{OUTPUT_COLUMNS.map((column) => <th key={column.key}>{column.header}</th>)}</tr>
@@ -147,13 +170,13 @@ export default function ResultScreen({ data, onReset }: Props) {
           <tbody>
             {preview.map((row, index) => (
               <tr key={index}>
-                <td className="num" data-label="التاريخ" data-lead="">{row.date}</td>
+                <td className="num" data-label="التاريخ">{row.date}</td>
                 <td data-label="الشهر">{row.month}</td>
-                <td data-label="الدولة" data-lead="">{row.country}</td>
+                <td data-label="الدولة">{row.country}</td>
                 <td className="num" data-label="القوة">{row.magnitude}</td>
                 <td className="num" data-label="التوقيت">{row.time}</td>
                 <td className="num" data-label="العمق">{row.depth}</td>
-                <td className="earthquake-region" data-label="المنطقة">{row.region}</td>
+                <td className="q-region" data-label="المنطقة">{row.region}</td>
                 <td data-label="الحالة">{row.status}</td>
                 <td className="num" data-label="lon">{row.lon}</td>
                 <td className="num" data-label="lat">{row.lat}</td>
@@ -163,18 +186,15 @@ export default function ResultScreen({ data, onReset }: Props) {
           </tbody>
         </table>
       </div>
-      {result.rows.length > PREVIEW_ROWS && (
-        <p className="earthquake-source">المعاينة تعرض أول {PREVIEW_ROWS} صف من أصل {result.rows.length.toLocaleString('en-US')}.</p>
+
+      {result.rows.length > previewRows && (
+        <p className="q-note">المعاينة تعرض أول {previewRows} من أصل {result.rows.length.toLocaleString('en-US')} صف، والباقي في الملف.</p>
       )}
 
-      <div className="foot rise">
-        <button type="button" className="btn" onClick={download} disabled={busy}>
-          نزّل ملف Excel
-        </button>
-        <button type="button" className="btn ghost" onClick={copy}>
-          {copied ? 'تم النسخ' : 'نسخ الجدول'}
-        </button>
-        <span className="note">{error}</span>
+      <div className="q-actions rise">
+        <button type="button" className="w-cta" onClick={download} disabled={busy}>نزّل ملف Excel</button>
+        <button type="button" className="w-ghost w-ghost-copy" onClick={copy}>{copied ? 'تم النسخ' : 'نسخ الجدول'}</button>
+        <span className="q-err">{error}</span>
       </div>
     </>
   );
