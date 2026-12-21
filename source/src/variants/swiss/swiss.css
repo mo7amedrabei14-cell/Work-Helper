@@ -80,12 +80,22 @@ html.v-swiss body {
 
 /* ---------------- stage ---------------- */
 
+/* The wipe slides a full stage height, so it is clipped by its own layer.
+   Otherwise the translate grows the stage's scroll box, a scrollbar appears
+   for the length of the handover and the page narrows by its width. */
+.w-wipe-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 6;
+}
+
 .w-wipe {
   position: absolute;
   inset-inline: 0;
   top: 0;
   bottom: 0;
-  z-index: 6;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(180deg, #FFFFFF 0%, #F5F5F5 100%);
@@ -109,11 +119,17 @@ html.v-swiss body {
   position: relative;
   overflow-x: hidden;
   overflow-y: auto;
+  /* Never let a scrollbar take width from the page: the stage can still be
+     scrolled by wheel or touch, but its bar cannot appear and shift the
+     layout mid-transition. */
+  scrollbar-width: none;
   flex: 1;
   min-height: 0;
   display: flex;
   padding: 0 clamp(18px, 3.4vw, 44px);
 }
+
+.w-stage::-webkit-scrollbar { width: 0; height: 0; }
 
 .w-upload {
   flex: 1;

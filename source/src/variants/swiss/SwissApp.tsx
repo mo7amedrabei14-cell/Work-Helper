@@ -225,7 +225,12 @@ export default function SwissApp() {
             </svg>
           </span>
         </span>
-        <span className="w-wipe" aria-hidden="true" />
+        {/* The wipe travels a full stage height, so it sits inside a clipping
+            layer: without it the translate extends the stage's scroll box and
+            a scrollbar appears mid-transition, narrowing the page. */}
+        <span className="w-wipe-layer" aria-hidden="true">
+          <span className="w-wipe" />
+        </span>
       </main>
 
       <footer className="w-foot">
