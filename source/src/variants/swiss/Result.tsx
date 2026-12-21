@@ -147,12 +147,14 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
         </div>
 
         <div className="w-res-foot">
-          <button type="button" className="w-cta" onClick={download} disabled={busy}>
-            {busy ? 'بيتحمّل…' : 'نزّل الملف'}
-            <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
-          </button>
-          <button type="button" className="w-link" onClick={copy}>{copied ? 'تم النسخ' : 'نسخ الجدول'}</button>
-          <button type="button" className="w-link" onClick={onReset}>ملف جديد</button>
+          <div className="w-actions">
+            <button type="button" className="w-cta" onClick={download} disabled={busy}>
+              {busy ? 'بيتحمّل…' : 'نزّل الملف'}
+              <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
+            </button>
+            <button type="button" className="w-ghost w-ghost-copy" onClick={copy}>{copied ? 'تم النسخ' : 'نسخ الجدول'}</button>
+            <button type="button" className="w-ghost" onClick={onReset}>ملف جديد</button>
+          </div>
           <em>{error || notes.join(' · ')}</em>
         </div>
       </div>

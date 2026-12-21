@@ -462,9 +462,34 @@ html.v-swiss body {
 .w-date { color: var(--w-muted); font-variant-numeric: tabular-nums; }
 .w-name { white-space: normal; }
 
-.w-res-foot { display: flex; align-items: center; gap: 16px; min-height: 46px; padding: 0 4px; }
+.w-res-foot { display: flex; align-items: center; gap: 18px; min-height: 48px; padding: 2px 4px; }
+.w-actions { display: flex; align-items: center; gap: 10px; }
 .w-res-foot .w-cta { font-size: 14.5px; padding: 11px 14px 11px 18px; }
-.w-res-foot em { margin-inline-start: auto; font-style: normal; font-size: 11px; color: var(--w-dim); }
+.w-res-foot em { margin-inline-start: auto; font-style: normal; font-size: 11px; color: var(--w-dim); text-align: end; }
+
+/* the two secondary actions: quiet, but shaped like something you can press */
+.w-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--w-surface);
+  color: var(--w-muted);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--w-t-tint) var(--w-ease-soft), border-color var(--w-t-tint) var(--w-ease-soft),
+    background var(--w-t-tint) var(--w-ease-soft), translate var(--w-t-move) var(--w-ease);
+}
+
+/* the copy label swaps between two lengths; hold the width so the row never shifts */
+.w-ghost-copy { min-width: 97px; }
+
+.w-ghost:hover { color: var(--w-ink); background: var(--w-card); border-color: var(--w-line-2); translate: 0 -1px; }
 
 .w-link {
   background: none;
@@ -480,7 +505,7 @@ html.v-swiss body {
 
 .w-link:hover { color: var(--w-accent); border-color: var(--w-accent); }
 
-.w-cta:focus-visible, .w-link:focus-visible, .w-nav button:focus-visible, .w-nav span:focus-visible {
+.w-cta:focus-visible, .w-link:focus-visible, .w-ghost:focus-visible, .w-nav button:focus-visible, .w-nav span:focus-visible {
   outline: 2px solid var(--w-accent);
   outline-offset: 3px;
 }
@@ -1753,4 +1778,14 @@ html.v-swiss body {
   .w-embed .steps { gap: 6px; }
   .w-embed .steps li { padding: 6px 10px; gap: 6px; font-size: 11px; }
   .w-embed .steps .num { width: 18px; height: 18px; font-size: 9.5px; }
+}
+
+/* narrow screens: the three actions share one row, the note drops underneath */
+@media (max-width: 640px) {
+  .w-res-foot { flex-wrap: wrap; gap: 12px; }
+  .w-actions { gap: 8px; }
+  .w-res-foot .w-cta { font-size: 14px; padding: 10px 12px 10px 16px; }
+  .w-ghost { height: 40px; padding: 0 14px; font-size: 12px; }
+  .w-ghost-copy { min-width: 87px; }
+  .w-res-foot em { width: 100%; margin-inline-start: 0; text-align: start; }
 }
