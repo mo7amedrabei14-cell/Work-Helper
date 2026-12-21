@@ -2133,3 +2133,15 @@ html.v-swiss body {
   .w-embed .drop .q-prog b { max-width: 66%; font-size: 10.5px; }
   .w-embed .drop .q-prog .w-prog-track { min-width: 104px; }
 }
+
+/* تحويل الشيت on a short window: the page has to fit one screen without
+   cutting the credit line under the CTA. Only the space around the card and
+   the two gaps above it shrink; the CTA row, the credit line and the type
+   keep exactly the size they have. Scoped to the sheet page alone, so the
+   landing and the two earthquake tabs are untouched. */
+@media (max-height: 690px) {
+  .w-stage > .w-upload:not(.w-embedpage) { gap: 6px; }
+  .w-stage > .w-upload:not(.w-embedpage) .w-h1 { margin-block-start: 12px; }
+  .w-stage > .w-upload:not(.w-embedpage) .w-sub { margin-block-start: 8px; }
+  .w-stage > .w-upload:not(.w-embedpage) .w-card { padding: 14px; }
+}
