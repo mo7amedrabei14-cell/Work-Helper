@@ -197,7 +197,6 @@ export default function SwissApp() {
         {section !== 'mission-sheet' ? (
           <div className="w-upload w-embedpage">
             <div className="w-hero">
-              <span className="w-pill"><i /><b dir="rtl">{EMBED_HERO[section].pill}</b></span>
               <h1 className="w-h1">
                 <span className="w-line"><span>{EMBED_HERO[section].line1}</span></span>
                 <span className="w-line dim"><span>{EMBED_HERO[section].line2}</span></span>

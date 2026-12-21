@@ -35,7 +35,6 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
   return (
     <div className="w-upload" ref={root}>
       <div className="w-hero">
-        <span className="w-pill"><i /><b dir="rtl">تحويل الشيت</b></span>
         <h1 className="w-h1">
           <span className="w-line"><span>ارفع الشيت.</span></span>
           <span className="w-line dim"><span>وخد الجدول جاهز.</span></span>

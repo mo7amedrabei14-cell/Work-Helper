@@ -93,7 +93,6 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
       <div className="w-panel">
         <div className="w-res-head">
           <div>
-            <span className="w-pill"><i />النتيجة</span>
             <h1 className="w-h2">الجدول جاهز</h1>
           </div>
           <span className="w-file">{fileName}</span>
