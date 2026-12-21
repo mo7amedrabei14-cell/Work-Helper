@@ -167,6 +167,7 @@ html.v-swiss body {
 /* ---------------- the rounded card ---------------- */
 
 .w-card {
+  position: relative;
   flex: none;
   width: 100%;
   max-width: 1040px;
@@ -192,6 +193,8 @@ html.v-swiss body {
     inset 0 0 0 1px rgba(225, 37, 27, .35);
 }
 
+.w-card.working, .w-card.working:hover { cursor: default; translate: none; }
+
 .w-card.drag { box-shadow: 0 0 0 2px var(--w-accent), 0 40px 70px -36px rgba(10, 10, 10, .3); }
 
 .w-card.bad,
@@ -200,6 +203,57 @@ html.v-swiss body {
     0 1px 2px rgba(10, 10, 10, .04),
     0 30px 60px -34px rgba(10, 10, 10, .26),
     inset 0 0 0 1.5px rgba(225, 37, 27, .42);
+}
+
+/* the work in progress: real steps, filled as each one actually finishes.
+   One row, the same height as the chips it replaces, so the card never moves. */
+.w-prog {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 29px;
+  animation: w-prog-in .4s var(--w-ease) .08s both;
+}
+
+.w-prog b {
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--w-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w-prog-rows { font-weight: 400; color: var(--w-dim); font-variant-numeric: tabular-nums; }
+
+.w-prog em {
+  flex: none;
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--w-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.w-prog-track { flex: 1; min-width: 44px; display: flex; gap: 4px; }
+.w-prog-seg { flex: 1; height: 4px; border-radius: 999px; background: #E6E6E6; }
+.w-prog-seg.done { background: var(--w-ink); }
+.w-prog-seg.on {
+  background: linear-gradient(90deg, #E6E6E6 0%, var(--w-accent) 45%, #E6E6E6 100%);
+  background-size: 220% 100%;
+  animation: w-prog-sweep 1.5s linear infinite;
+}
+
+@keyframes w-prog-sweep { from { background-position: 110% 0; } to { background-position: -110% 0; } }
+@keyframes w-prog-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 640px) {
+  .w-prog-rows { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-prog-seg.on { animation: none; background: var(--w-accent); }
 }
 
 .w-err {

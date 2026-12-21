@@ -5,6 +5,13 @@ import type { useMissionSheet } from '../../lib/useMissionSheet';
 
 type Sheet = ReturnType<typeof useMissionSheet>;
 
+const STAGES: { key: string; label: string }[] = [
+  { key: 'read', label: 'بنقرا الملف' },
+  { key: 'find', label: 'بندوّر على تاب Beneficiary' },
+  { key: 'detect', label: 'بنقرا الأعمدة' },
+  { key: 'transform', label: 'بنحسب الخدمات' },
+];
+
 const STEPS = [
   { n: '01', label: 'ارفع الشيت', hint: 'xlsx · csv' },
   { n: '02', label: 'راجع النتيجة', hint: 'صف لكل خدمة' },
@@ -15,6 +22,15 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
   const root = useRef<HTMLDivElement>(null);
   const busy = sheet.phase === 'busy';
   const failed = sheet.phase === 'error';
+
+  const stageIndex = Math.max(0, STAGES.findIndex((stage) => stage.key === sheet.progress.stage));
+  // While the result is being handed over the card is still on screen fading out.
+  // Keep the last status line and a full track so it reads as one continuous
+  // thing, never as an idle card washing out.
+  const handingOff = sheet.phase === 'ready';
+  const showStatus = busy || handingOff;
+  const shownStage = handingOff ? STAGES.length - 1 : stageIndex;
+  const doneCount = handingOff ? STAGES.length : stageIndex;
 
   useLayoutEffect(() => {
     if (reduced()) return;
@@ -43,7 +59,7 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
       </div>
 
       <div
-        className={'w-card' + (sheet.dragging ? ' drag' : '') + (failed ? ' bad' : '')}
+        className={'w-card' + (sheet.dragging ? ' drag' : '') + (failed ? ' bad' : '') + (showStatus ? ' working' : '')}
         onClick={sheet.openPicker}
         onDragOver={sheet.onDragOver}
         onDragLeave={sheet.onDragLeave}
@@ -73,11 +89,30 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
               </li>
             ))}
           </ol>
-          <div className="w-chips">
-            <span>تاب Beneficiary</span>
-            <span>٥ أعمدة</span>
-            <span>مفيش رفع</span>
-          </div>
+          {showStatus ? (
+            <div className="w-prog" role="status" aria-live="polite">
+              <b>
+                {STAGES[shownStage].label}
+                {sheet.progress.rows > 0 && (
+                  <span className="w-prog-rows"> · {sheet.progress.rows.toLocaleString('ar-EG')} صف</span>
+                )}
+              </b>
+              <div className="w-prog-track" aria-hidden="true">
+                {STAGES.map((stage, i) => (
+                  <span
+                    key={stage.key}
+                    className={'w-prog-seg' + (i < doneCount ? ' done' : '') + (i === doneCount ? ' on' : '')}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="w-chips">
+              <span>تاب Beneficiary</span>
+              <span>٥ أعمدة</span>
+              <span>مفيش رفع</span>
+            </div>
+          )}
         </div>
 
         {failed && (
@@ -100,10 +135,10 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
         <button
           type="button"
           className="w-cta"
-          disabled={busy}
+          disabled={showStatus}
           onClick={(event) => { event.stopPropagation(); sheet.openPicker(); }}
         >
-          {busy ? 'بنجهز…' : failed ? 'جرّب ملف تاني' : 'اختار ملف'}
+          {showStatus ? 'بنجهز…' : failed ? 'جرّب ملف تاني' : 'اختار ملف'}
           <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H6m0 0 5-5m-5 5 5 5" /></svg></b>
         </button>
         <span className="w-hint">{failed ? 'أو اسحب ملف تاني وأفلته على البطاقة' : 'أو اسحب الملف وأفلته على البطاقة'}</span>

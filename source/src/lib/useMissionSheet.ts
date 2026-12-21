@@ -23,21 +23,38 @@ export interface ReadyData {
 
 export type Phase = 'idle' | 'busy' | 'ready' | 'error';
 
+/** What the app is actually doing while it works: each value is a real step. */
+export type ProgressStage = 'read' | 'find' | 'detect' | 'transform';
+
+export interface Progress {
+  stage: ProgressStage;
+  rows: number;
+}
+
+// Let the browser actually paint the step we are on before the next one blocks
+// the thread: the frame callback alone runs before paint, so wait past it.
+const tick = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)));
+
 export function useMissionSheet() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [data, setData] = useState<ReadyData | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [progress, setProgress] = useState<Progress>({ stage: 'read', rows: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = useCallback(async (file: File) => {
     setPhase('busy');
     setErrorMsg('');
     setMissing([]);
+    setProgress({ stage: 'read', rows: 0 });
 
     try {
+      await tick();
       const sheets = await readSheets(file);
+      setProgress({ stage: 'find', rows: 0 });
+      await tick();
       const sheet = findSheetByName(sheets, 'Beneficiary');
 
       if (!sheet) {
@@ -46,6 +63,8 @@ export function useMissionSheet() {
         return;
       }
 
+      setProgress({ stage: 'detect', rows: Math.max(0, sheet.rows.length - 1) });
+      await tick();
       const detection = detect(sheet.rows);
       if (!detection.mapping) {
         setMissing(detection.missing);
@@ -53,6 +72,8 @@ export function useMissionSheet() {
         return;
       }
 
+      setProgress({ stage: 'transform', rows: Math.max(0, sheet.rows.length - detection.mapping.headerRow - 1) });
+      await tick();
       const result = transform(sheet.rows, detection.mapping);
       const ready: ReadyData = {
         fileName: file.name,
@@ -128,6 +149,7 @@ export function useMissionSheet() {
 
   return {
     phase,
+    progress,
     data,
     missing,
     errorMsg,
