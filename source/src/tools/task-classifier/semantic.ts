@@ -735,7 +735,7 @@ export async function classifyTasksSemantically(
           if (!byClass.has(candidate.classKey)) byClass.set(candidate.classKey, candidate);
         }
 
-        const candidates = Array.from(byClass.values()).slice(0, 5).map((candidate, index) => ({
+        const candidates = Array.from(byClass.values()).slice(0, 4).map((candidate, index) => ({
           ...candidate,
           id: 'C' + (index + 1),
         }));
@@ -762,9 +762,14 @@ export async function classifyTasksSemantically(
         });
       }
 
-      const reasoningBatchSize = 12;
+      const reasoningBatchSize = 4;
       for (let reasoningStart = 0; reasoningStart < localAiWork.length; reasoningStart += reasoningBatchSize) {
         const reasoningBatch = localAiWork.slice(reasoningStart, reasoningStart + reasoningBatchSize);
+        onProgress?.({
+          stage: 'reasoning',
+          done: reasoningStart,
+          total: localAiWork.length,
+        });
         try {
           const decisions = await reasonAboutTaskBatch(reasoningBatch.map((item) => item.task));
           const decisionsByTask = new Map(decisions.map((decision) => [decision.task_id, decision]));
@@ -778,14 +783,18 @@ export async function classifyTasksSemantically(
             let classification: Omit<ClassifiedTaskRow, 'taskName'>;
             if (selected && decision?.confidence !== 'none') {
               const status: ClassifiedTaskRow['status'] =
-                decision?.confidence === 'high' ? 'matched' : 'review';
+                decision?.confidence === 'high' && selected.similarity >= 0.78
+                  ? 'matched'
+                  : 'review';
               classification = resultFor(selected.record, selected.similarity, status);
-            } else if (item.fallback.matchPhrase && item.fallback.score >= 0.34) {
-              // When the model rejects every candidate, retain the nearest useful
-              // option as an explicitly uncertain suggestion instead of hiding it.
-              classification = resultFor(item.fallback, item.fallback.score, 'review');
             } else {
-              classification = resultFor(null, 0, 'unmatched');
+              // Even when Qwen rejects all candidates, show the nearest taxonomy
+              // option as a low-confidence suggestion. The yellow row makes clear
+              // that it is not a confirmed classification.
+              const nearest = item.candidates[0];
+              classification = nearest
+                ? resultFor(nearest.record, nearest.similarity, 'review')
+                : resultFor(null, 0, 'unmatched');
             }
 
             resolved.set(comparisonText(item.task.text), classification);
@@ -793,9 +802,9 @@ export async function classifyTasksSemantically(
         } catch (error) {
           // Keep the semantic suggestions, but never promote them to confirmed.
           for (const item of reasoningBatch) {
-            const fallback = item.fallback;
-            const classification = fallback.matchPhrase && fallback.score >= 0.34
-              ? resultFor(fallback, fallback.score, 'review')
+            const nearest = item.candidates[0];
+            const classification = nearest
+              ? resultFor(nearest.record, nearest.similarity, 'review')
               : resultFor(null, 0, 'unmatched');
             resolved.set(comparisonText(item.task.text), classification);
           }
@@ -804,11 +813,11 @@ export async function classifyTasksSemantically(
           );
           // Avoid repeating a failed long request for every remaining batch.
           for (const remaining of localAiWork.slice(reasoningStart + reasoningBatchSize)) {
-            const fallback = remaining.fallback;
+            const nearest = remaining.candidates[0];
             resolved.set(
               comparisonText(remaining.task.text),
-              fallback.matchPhrase && fallback.score >= 0.34
-                ? resultFor(fallback, fallback.score, 'review')
+              nearest
+                ? resultFor(nearest.record, nearest.similarity, 'review')
                 : resultFor(null, 0, 'unmatched'),
             );
           }
