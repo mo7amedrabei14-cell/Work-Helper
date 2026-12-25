@@ -67,7 +67,7 @@ export default function TextTaskClassifier() {
   const [modelStatus, setModelStatus] = useState<ModelProgress>(INITIAL_MODEL_PROGRESS);
   const [localAiStatus, setLocalAiStatus] = useState<LocalAiConnectionStatus>({
     phase: 'offline',
-    model: 'qwen3.5:9b',
+    model: 'qwen3.5:4b',
     message: 'جارٍ التحقق من مساعد Qwen المحلي…',
   });
   const [working, setWorking] = useState(false);
@@ -253,7 +253,7 @@ export default function TextTaskClassifier() {
       return;
     }
     if (localAiStatus.phase !== 'ready') {
-      setError('مساعد التصنيف المحلي Qwen3.5 9B غير متصل. نفّذ إعداد الربط المحلي مرة واحدة ثم أعد فتح الصفحة.');
+      setError('مساعد التصنيف المحلي Qwen3.5 4B غير متصل. نفّذ إعداد الربط المحلي مرة واحدة ثم أعد فتح الصفحة.');
       return;
     }
     if (!semanticWorkerRef.current) {
@@ -293,7 +293,7 @@ export default function TextTaskClassifier() {
     ? Math.min(100, Math.round((workProgress.done / workProgress.total) * 100))
     : 0;
   const workLabel = workProgress?.stage === 'reasoning'
-    ? 'مراجعة الحالات غير المؤكدة بواسطة Qwen3.5 9B محليًا'
+    ? 'مراجعة الحالات غير المؤكدة بواسطة Qwen3.5 4B محليًا'
     : workProgress?.stage === 'reference-cache'
     ? 'تحميل الفهرس الدلالي المحفوظ من قاعدة البيانات المحلية'
     : workProgress?.stage === 'reference-index'
@@ -330,7 +330,7 @@ export default function TextTaskClassifier() {
           )}
         </div>
         {localAiStatus.phase === 'missing' && (
-          <code className="w-text-local-command">ollama pull qwen3.5:9b</code>
+          <code className="w-text-local-command">ollama pull qwen3.5:4b</code>
         )}
       </div>
 
