@@ -63,7 +63,7 @@ export default function TextTaskClassifier() {
   const [referenceStatus, setReferenceStatus] = useState('بنحمّل ملف التصنيفات المرجعي…');
   const [modelStatus, setModelStatus] = useState<ModelProgress>(INITIAL_MODEL_PROGRESS);
   const [working, setWorking] = useState(false);
-  const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'reference-index' | 'embedding'; done: number; total: number } | null>(null);
+  const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding'; done: number; total: number } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
