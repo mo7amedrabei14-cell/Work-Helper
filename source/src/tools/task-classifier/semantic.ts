@@ -62,6 +62,13 @@ const STOP_WORDS = new Set([
 
 let extractorPromise: Promise<FeatureExtractor> | null = null;
 const referenceVectorCache = new WeakMap<TaxonomyRecord[], Promise<number[][]>>();
+const semanticVectorCache = new Map<string, number[]>();
+
+export interface ClassificationWorkProgress {
+  stage: 'matching' | 'embedding';
+  done: number;
+  total: number;
+}
 
 function comparisonText(value: string): string {
   return normalizeAr(value)
@@ -244,7 +251,10 @@ export async function prepareSemanticModel(): Promise<void> {
   await loadExtractor();
 }
 
-async function encodeTexts(texts: string[]): Promise<number[][]> {
+async function encodeTexts(
+  texts: string[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<number[][]> {
   if (!texts.length) return [];
   const extractor = await loadExtractor();
   const vectors: number[][] = [];
@@ -256,7 +266,7 @@ async function encodeTexts(texts: string[]): Promise<number[][]> {
       pooling: 'mean',
       normalize: true,
       truncation: true,
-      max_length: 160,
+      max_length: 112,
     });
     const values = output.tolist();
     if (!Array.isArray(values)) throw new Error('Invalid embedding response');
@@ -264,9 +274,40 @@ async function encodeTexts(texts: string[]): Promise<number[][]> {
       if (!Array.isArray(value)) throw new Error('Invalid embedding vector');
       vectors.push(value.map((number) => Number(number)));
     }
+    onProgress?.(vectors.length, texts.length);
   }
 
   return vectors;
+}
+
+async function encodeCached(
+  keys: string[],
+  texts: string[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<number[][]> {
+  const missing = new Map<string, string>();
+  keys.forEach((key, index) => {
+    if (!semanticVectorCache.has(key) && !missing.has(key)) {
+      missing.set(key, texts[index]);
+    }
+  });
+
+  const missingEntries = Array.from(missing.entries());
+  if (missingEntries.length) {
+    const vectors = await encodeTexts(
+      missingEntries.map(([, text]) => text),
+      (done) => onProgress?.(done, missingEntries.length),
+    );
+    missingEntries.forEach(([key], index) => semanticVectorCache.set(key, vectors[index]));
+  } else {
+    onProgress?.(keys.length, keys.length);
+  }
+
+  return keys.map((key) => {
+    const vector = semanticVectorCache.get(key);
+    if (!vector) throw new Error('Missing cached semantic vector');
+    return vector;
+  });
 }
 
 async function getReferenceVectors(records: TaxonomyRecord[]): Promise<number[][]> {
@@ -454,18 +495,197 @@ export function classifyTasksWithEmbeddings(
   };
 }
 
-/** Runs semantic matching locally in the browser; task text is never sent to an API. */
+/** Runs hybrid matching locally: exact reference phrases first, then semantic top-candidates. */
 export async function classifyTasksSemantically(
   taskNames: string[],
   taxonomy: TaxonomyRecord[],
+  onProgress?: (progress: ClassificationWorkProgress) => void,
 ): Promise<ClassificationResult> {
-  const referenceVectors = await getReferenceVectors(taxonomy);
   const uniqueQueries = Array.from(new Set(taskNames.map(comparisonText).filter(Boolean)));
-  const uniqueVectors = await encodeTexts(uniqueQueries.map((text) => 'query: ' + text));
-  const vectorsByQuery = new Map(uniqueQueries.map((query, index) => [query, uniqueVectors[index]]));
-  const taskVectors = taskNames.map((name) =>
-    vectorsByQuery.get(comparisonText(name)) ?? []
+  const resolved = new Map<string, Omit<ClassifiedTaskRow, 'taskName'>>();
+  const unresolved: string[] = [];
+
+  const indexed = taxonomy.map((record) => ({
+    record,
+    phrase: comparisonText(record.matchPhrase),
+    phraseTokens: tokens(record.matchPhrase),
+    contextTokens: tokens([
+      record.activityClassification,
+      record.activityType,
+      record.activityDetails,
+      record.type,
+      record.typeName,
+    ].join(' ')),
+    classKey: [
+      record.activityClassification,
+      record.activityType,
+      record.activityDetails,
+      record.type,
+      record.typeName,
+    ].map(normalizeAr).join('\u001f'),
+  }));
+
+  // Pass one is the user's SEARCH formula: no model inference is needed here.
+  uniqueQueries.forEach((query, queryIndex) => {
+    const matches = indexed.filter((entry) => entry.phrase && query.includes(entry.phrase));
+    if (!matches.length) {
+      unresolved.push(query);
+      return;
+    }
+
+    const longest = Math.max(...matches.map((entry) => entry.phrase.length));
+    const mostSpecific = matches.filter((entry) => entry.phrase.length === longest);
+    const distinct = new Map<string, typeof mostSpecific[number]>();
+    for (const entry of mostSpecific) {
+      if (!distinct.has(entry.classKey)) distinct.set(entry.classKey, entry);
+    }
+    const choices = Array.from(distinct.values());
+
+    if (choices.length === 1) {
+      resolved.set(query, resultFor(choices[0].record, 1, 'matched'));
+    } else {
+      // Equal-length exact reference phrases pointing to different labels are ambiguous.
+      resolved.set(query, resultFor(choices[0].record, 0.5, 'review'));
+    }
+
+    onProgress?.({ stage: 'matching', done: queryIndex + 1, total: uniqueQueries.length });
+  });
+
+  if (!unresolved.length) {
+    const rows: ClassifiedTaskRow[] = taskNames.map((taskName) => ({
+      taskName,
+      ...(resolved.get(comparisonText(taskName)) ?? resultFor(null, 0, 'unmatched')),
+    }));
+    return {
+      rows,
+      matched: rows.filter((row) => row.status === 'matched').length,
+      needsReview: rows.filter((row) => row.status === 'review').length,
+      unmatched: rows.filter((row) => row.status === 'unmatched').length,
+    };
+  }
+
+  // Build inverse-document-frequency weights once across the full taxonomy.
+  const documentFrequency = new Map<string, number>();
+  for (const entry of indexed) {
+    const all = new Set([...entry.phraseTokens, ...entry.contextTokens]);
+    for (const token of all) documentFrequency.set(token, (documentFrequency.get(token) ?? 0) + 1);
+  }
+  const idf = new Map<string, number>();
+  for (const [token, frequency] of documentFrequency) {
+    idf.set(token, Math.log(1 + (indexed.length + 0.5) / (frequency + 0.5)));
+  }
+
+  // Keep only a compact shortlist for semantic inference. Every taxonomy row
+  // is still considered during retrieval; only the top 24 per query are encoded.
+  const candidatesByQuery = new Map<string, typeof indexed>();
+  const candidateUnion = new Map<string, TaxonomyRecord>();
+
+  for (let queryIndex = 0; queryIndex < unresolved.length; queryIndex++) {
+    const query = unresolved[queryIndex];
+    const queryTokens = tokens(query);
+    const queryGrams = trigrams(query);
+    const ranked = indexed.map((entry) => {
+      const lexical = lexicalScore(queryTokens, entry.phraseTokens, entry.contextTokens, idf);
+      const wholeReference = [
+        entry.record.matchPhrase,
+        entry.record.activityClassification,
+        entry.record.activityType,
+        entry.record.activityDetails,
+        entry.record.type,
+        entry.record.typeName,
+      ].join(' ');
+      const character = dice(queryGrams, trigrams(wholeReference));
+      return { entry, retrieval: lexical * 0.82 + character * 0.18 };
+    }).sort((a, b) => b.retrieval - a.retrieval);
+
+    const shortlist = ranked.slice(0, Math.min(24, ranked.length)).map((item) => item.entry);
+    candidatesByQuery.set(query, shortlist);
+    for (const entry of shortlist) {
+      const key = entry.classKey + '\u001f' + passageFor(entry.record);
+      candidateUnion.set(key, entry.record);
+    }
+
+    onProgress?.({ stage: 'matching', done: queryIndex + 1, total: unresolved.length });
+  }
+
+  const uniqueCandidates = Array.from(candidateUnion.entries());
+  const refKeys = uniqueCandidates.map(([key]) => 'reference:' + key);
+  const refTexts = uniqueCandidates.map(([, record]) => passageFor(record));
+  const referenceVectors = await encodeCached(
+    refKeys,
+    refTexts,
+    (done, total) => onProgress?.({ stage: 'embedding', done, total }),
   );
 
-  return classifyTasksWithEmbeddings(taskNames, taxonomy, referenceVectors, taskVectors);
+  const queryKeys = unresolved.map((query) => 'query:' + query);
+  const queryVectors = await encodeCached(
+    queryKeys,
+    unresolved.map((query) => 'query: ' + query),
+    (done, total) => onProgress?.({ stage: 'embedding', done, total }),
+  );
+  const vectorByReference = new Map(refKeys.map((key, index) => [key, referenceVectors[index]]));
+  const vectorByQuery = new Map(unresolved.map((query, index) => [query, queryVectors[index]]));
+
+  for (const query of unresolved) {
+    const shortlist = candidatesByQuery.get(query) ?? [];
+    const rows = shortlist.map((record) => {
+      const key = 'reference:' + ([
+        record.activityClassification,
+        record.activityType,
+        record.activityDetails,
+        record.type,
+        record.typeName,
+      ].map(normalizeAr).join('\u001f') + '\u001f' + passageFor(record));
+      return vectorByReference.get(key) ?? [];
+    });
+
+    const ranked = shortlist.map((record, index) => ({
+      record,
+      vector: rows[index],
+      score: dot(vectorByQuery.get(query) ?? [], rows[index]),
+    })).sort((a, b) => b.score - a.score);
+
+    // Collapse duplicate output labels before checking the winner's margin.
+    const byClass = new Map<string, typeof ranked[number]>();
+    for (const candidate of ranked) {
+      const key = [
+        candidate.record.activityClassification,
+        candidate.record.activityType,
+        candidate.record.activityDetails,
+        candidate.record.type,
+        candidate.record.typeName,
+      ].map(normalizeAr).join('\u001f');
+      const old = byClass.get(key);
+      if (!old || candidate.score > old.score) byClass.set(key, candidate);
+    }
+
+    const classes = Array.from(byClass.values()).sort((a, b) => b.score - a.score);
+    const best = classes[0];
+    const second = classes[1];
+    const margin = best ? best.score - (second?.score ?? 0) : 0;
+    const semantic = best?.score ?? 0;
+    const status: ClassifiedTaskRow['status'] =
+      semantic >= 0.78 && margin >= 0.06
+        ? 'matched'
+        : semantic >= 0.62
+          ? 'review'
+          : 'unmatched';
+
+    resolved.set(
+      query,
+      resultFor(best?.record ?? null, semantic, status),
+    );
+  }
+
+  const rows: ClassifiedTaskRow[] = taskNames.map((taskName) => ({
+    taskName,
+    ...(resolved.get(comparisonText(taskName)) ?? resultFor(null, 0, 'unmatched')),
+  }));
+
+  return {
+    rows,
+    matched: rows.filter((row) => row.status === 'matched').length,
+    needsReview: rows.filter((row) => row.status === 'review').length,
+    unmatched: rows.filter((row) => row.status === 'unmatched').length,
+  };
 }
