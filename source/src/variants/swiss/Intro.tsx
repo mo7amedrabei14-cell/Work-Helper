@@ -3,9 +3,10 @@ import gsap from 'gsap';
 import { reduced } from '../shared/motion';
 
 const TOOLS = [
-  { n: '01', label: 'تحويل الشيت', hint: 'صف لكل خدمة' },
-  { n: '02', label: 'الزلازل العالمية', hint: 'من ملف المصدر' },
-  { n: '03', label: 'زلازل مصر', hint: 'تصدير Athena' },
+  { n: '01', label: 'تحويل الشيت', hint: 'ملف يدخل، وملف يخرج' },
+  { n: '02', label: 'تصنيف المهام', hint: 'الصق الأسماء وخد Excel' },
+  { n: '03', label: 'الزلازل العالمية', hint: 'من ملف المصدر' },
+  { n: '04', label: 'زلازل مصر', hint: 'تصدير Athena' },
 ];
 
 /** The landing screen: the same page, card and motion as تحويل الشيت. */
@@ -70,8 +71,8 @@ export default function Intro({ onEnter }: { onEnter: () => void }) {
               ))}
             </ol>
             <div className="w-chips">
-              <span>٣ أدوات</span>
-              <span>مفيش رفع</span>
+              <span>٤ أدوات</span>
+              <span>Excel + Text</span>
               <span>عربي RTL</span>
             </div>
           </div>
