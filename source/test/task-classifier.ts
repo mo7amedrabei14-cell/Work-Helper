@@ -211,3 +211,42 @@ const directTieMatrix = toClassificationMatrix(directTie);
 assert.equal(directTieMatrix[1][0], '');
 assert.equal(directTieMatrix[1][6], 'مهمة دعم نفسي وعلاج طبي للأطفال');
 console.log('Direct phrase priority checks passed.');
+
+// A semantically related task with no shared words must still be rankable.
+// This guards against the old lexical-only candidate gate and against lexical
+// overlap becoming strong enough to veto a valid embedding match.
+const paraphraseWithoutSharedWords = classifyTasksWithEmbeddings(
+  ['رفع كفاءة المشاركين على التعامل السليم مع الحالات الحرجة'],
+  [
+    {
+      matchPhrase: 'تدريب إسعافات أولية للمتطوعين',
+      activityClassification: 'بناء القدرات',
+      activityType: 'برامج متخصصة',
+      activityDetails: 'تطوير المهارات المهنية',
+      type: 'خدمات مجتمعية',
+      typeName: 'تأهيل متخصص',
+    },
+    {
+      matchPhrase: 'توزيع بطاطين للأسر',
+      activityClassification: 'المساعدات',
+      activityType: 'دعم عيني',
+      activityDetails: 'تقديم احتياجات شتوية',
+      type: 'خدمات إغاثية',
+      typeName: 'مساعدات شتوية',
+    },
+  ],
+  [[1, 0, 0], [0, 1, 0]],
+  [[0.8, 0.6, 0]],
+);
+assert.equal(
+  paraphraseWithoutSharedWords.rows[0].typeName,
+  'تأهيل متخصص',
+  'semantic evidence must be able to find a paraphrase with no lexical overlap',
+);
+assert.equal(
+  paraphraseWithoutSharedWords.rows[0].status,
+  'matched',
+  'a decisive high semantic score must not be vetoed by zero word overlap',
+);
+console.log('Semantic paraphrase recall checks passed.');
+
