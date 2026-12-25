@@ -1,4 +1,4 @@
-export const LOCAL_REASONING_MODEL = 'qwen3.5:9b';
+export const LOCAL_REASONING_MODEL = 'qwen3.5:4b';
 const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 let selectedModel = LOCAL_REASONING_MODEL;
 
@@ -72,7 +72,7 @@ export async function checkLocalReasoningModel(): Promise<LocalAiConnectionStatu
     if (!installed) {
       return {
         phase: 'missing',
-        message: 'Ollama متصل، لكن نموذج Qwen3.5 9B غير مثبت محليًا.',
+        message: 'Ollama متصل، لكن نموذج Qwen3.5 4B غير مثبت محليًا.',
         model: LOCAL_REASONING_MODEL,
       };
     }
@@ -80,7 +80,7 @@ export async function checkLocalReasoningModel(): Promise<LocalAiConnectionStatu
     selectedModel = installed;
     return {
       phase: 'ready',
-      message: 'مساعد Qwen3.5 9B متصل ويعمل محليًا على جهازك.',
+      message: 'مساعد Qwen3.5 4B متصل محليًا على جهازك ويستخدم CPU AVX2 لتجنب خطأ CUDA.',
       model: installed,
     };
   } catch {
