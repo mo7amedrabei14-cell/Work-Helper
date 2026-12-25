@@ -14,6 +14,31 @@ type FeatureExtractor = (
   options: Record<string, unknown>,
 ) => Promise<EmbeddingTensor>;
 
+export interface SemanticModelProgress {
+  phase: 'starting' | 'downloading' | 'ready' | 'error';
+  progress: number | null;
+  file?: string;
+  loaded?: number;
+  total?: number;
+  message?: string;
+}
+
+const progressListeners = new Set<(progress: SemanticModelProgress) => void>();
+let lastProgress: SemanticModelProgress = { phase: 'starting', progress: null };
+
+function publishProgress(progress: SemanticModelProgress): void {
+  lastProgress = progress;
+  for (const listener of progressListeners) listener(progress);
+}
+
+export function subscribeSemanticModelProgress(
+  listener: (progress: SemanticModelProgress) => void,
+): () => void {
+  progressListeners.add(listener);
+  listener(lastProgress);
+  return () => progressListeners.delete(listener);
+}
+
 interface TransformersRuntime {
   env?: {
     useBrowserCache?: boolean;
@@ -154,8 +179,10 @@ function resultFor(
 
 async function loadExtractor(): Promise<FeatureExtractor> {
   if (!extractorPromise) {
+    publishProgress({ phase: 'starting', progress: null, message: 'تهيئة نموذج الفهم الدلالي' });
+    const fileProgress = new Map<string, { loaded: number; total: number }>();
     extractorPromise = (async () => {
-      // The runtime is loaded lazily so the spreadsheet cleaner does not load AI code.
+      // Load Transformers.js inside a dedicated worker so initialization does not freeze the page.
       // @ts-ignore - this pinned browser ESM module is intentionally loaded at runtime.
       const runtime = await import(/* @vite-ignore */ TRANSFORMERS_MODULE_URL) as TransformersRuntime;
       if (runtime.env) {
@@ -165,14 +192,56 @@ async function loadExtractor(): Promise<FeatureExtractor> {
       return runtime.pipeline('feature-extraction', MODEL_ID, {
         device: 'wasm',
         dtype: 'q8',
+        progress_callback: (info: {
+          status?: string;
+          file?: string;
+          loaded?: number;
+          total?: number;
+          progress?: number;
+        }) => {
+          const file = info.file || 'ملفات النموذج';
+          if (info.status === 'progress' && typeof info.loaded === 'number' && typeof info.total === 'number') {
+            fileProgress.set(file, { loaded: info.loaded, total: info.total });
+            const loaded = Array.from(fileProgress.values()).reduce((sum, value) => sum + value.loaded, 0);
+            const total = Array.from(fileProgress.values()).reduce((sum, value) => sum + value.total, 0);
+            publishProgress({
+              phase: 'downloading',
+              progress: total > 0 ? Math.max(0, Math.min(100, (loaded / total) * 100)) : (info.progress ?? null),
+              file,
+              loaded,
+              total,
+              message: 'تحميل ملفات نموذج الفهم الدلالي',
+            });
+          } else if (info.status === 'download' || info.status === 'initiate') {
+            publishProgress({
+              phase: 'downloading',
+              progress: null,
+              file,
+              message: 'جارٍ تحميل ملفات نموذج الفهم الدلالي',
+            });
+          }
+        },
       });
-    })().catch((error) => {
+    })().then((extractor) => {
+      publishProgress({ phase: 'ready', progress: 100, message: 'نموذج الفهم الدلالي جاهز' });
+      return extractor;
+    }).catch((error) => {
       extractorPromise = null;
+      publishProgress({
+        phase: 'error',
+        progress: null,
+        message: 'تعذر تنزيل أو تهيئة النموذج. تحقق من الإنترنت ثم أعد المحاولة.',
+      });
       throw new Error('SEMANTIC_MODEL_LOAD_FAILED: ' + String(error));
     });
   }
 
   return extractorPromise;
+}
+
+/** Preloads the model without requiring the user to start classification. */
+export async function prepareSemanticModel(): Promise<void> {
+  await loadExtractor();
 }
 
 async function encodeTexts(texts: string[]): Promise<number[][]> {
