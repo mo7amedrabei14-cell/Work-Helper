@@ -64,7 +64,8 @@ export default function SwissApp() {
   const [section, setSection] = useState<string>(readSection);
   const [islandOpen, setIslandOpen] = useState(false);
   const islandRef = useRef<HTMLElement>(null);
-  const [entered, setEntered] = useState(false);
+  // Deep links to individual tools open directly; the workspace intro is for the home page only.
+  const [entered, setEntered] = useState(() => readSection() !== 'mission-sheet');
 
   useEffect(() => {
     document.documentElement.classList.add('v-swiss');
