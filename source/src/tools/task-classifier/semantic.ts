@@ -641,7 +641,8 @@ export async function classifyTasksSemantically(
     if (choices.length === 1) {
       resolved.set(query, resultFor(choices[0].record, 1, 'matched'));
     } else {
-      resolved.set(query, resultFor(choices[0].record, 0.5, 'review'));
+      // Conflicting exact phrase matches must be judged by the local reasoning model.
+      unresolved.push(query);
     }
 
     onProgress?.({ stage: 'matching', done: queryIndex + 1, total: uniqueQueries.length });
@@ -717,12 +718,6 @@ export async function classifyTasksSemantically(
         const fallback = batchRows.get(comparisonText(query));
         if (!fallback) continue;
 
-        if (fallback.status === 'matched') {
-          const { taskName, ...classification } = fallback;
-          resolved.set(comparisonText(taskName), classification);
-          continue;
-        }
-
         const ranked = referenceRecords.map((record, referenceIndex) => ({
           record,
           similarity: Math.max(0, dot(queryVectors[queryIndex] ?? [], referenceVectors[referenceIndex] ?? [])),
@@ -740,7 +735,7 @@ export async function classifyTasksSemantically(
           if (!byClass.has(candidate.classKey)) byClass.set(candidate.classKey, candidate);
         }
 
-        const candidates = Array.from(byClass.values()).slice(0, 6).map((candidate, index) => ({
+        const candidates = Array.from(byClass.values()).slice(0, 5).map((candidate, index) => ({
           ...candidate,
           id: 'C' + (index + 1),
         }));
@@ -767,7 +762,7 @@ export async function classifyTasksSemantically(
         });
       }
 
-      const reasoningBatchSize = 8;
+      const reasoningBatchSize = 12;
       for (let reasoningStart = 0; reasoningStart < localAiWork.length; reasoningStart += reasoningBatchSize) {
         const reasoningBatch = localAiWork.slice(reasoningStart, reasoningStart + reasoningBatchSize);
         try {
