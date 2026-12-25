@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as XLSX from 'xlsx';
-import { classifyTasks, parseTaxonomySheets, toClassificationMatrix } from '../src/tools/task-classifier/classify';
+import { classifyTasks, getUncertainWorksheetRows, parseTaxonomySheets, toClassificationMatrix } from '../src/tools/task-classifier/classify';
 import { classifyTasksWithEmbeddings } from '../src/tools/task-classifier/semantic';
 import { normalizeAr } from '../src/lib/normalize';
 
@@ -150,7 +150,8 @@ const uncertainMatch = classifyTasksWithEmbeddings(
 );
 assert.equal(uncertainMatch.rows[0].status, 'review', 'close semantic candidates must not be silently confirmed');
 const uncertainMatrix = toClassificationMatrix(uncertainMatch);
-assert.equal(uncertainMatrix[1][0], '', 'uncertain classifications must be blank in the exported workbook');
+assert.equal(uncertainMatrix[1][0], 'الدعم النفسي', 'uncertain results should retain the best suggested classification');
+assert.deepEqual(getUncertainWorksheetRows(uncertainMatch), [2], 'uncertain rows should be highlighted in Excel');
 assert.equal(uncertainMatrix[1][6], 'خدمة مجتمعية عامة', 'the task name must always be retained');
 console.log('Semantic task-classification checks passed.');
 
@@ -211,7 +212,8 @@ const directTie = classifyTasksWithEmbeddings(
 );
 assert.equal(directTie.rows[0].status, 'review');
 const directTieMatrix = toClassificationMatrix(directTie);
-assert.equal(directTieMatrix[1][0], '');
+assert.equal(directTieMatrix[1][0], 'الصحة النفسية', 'ambiguous direct matches should preserve a review suggestion');
+assert.deepEqual(getUncertainWorksheetRows(directTie), [2]);
 assert.equal(directTieMatrix[1][6], 'مهمة دعم نفسي وعلاج طبي للأطفال');
 console.log('Direct phrase priority checks passed.');
 
