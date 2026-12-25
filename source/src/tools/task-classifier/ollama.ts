@@ -156,7 +156,7 @@ export async function reasonAboutTaskBatch(
     'confidence=high فقط عند وجود تطابق قوي في النشاط والغرض. medium عند وجود تطابق مع نقص أو التباس. low عند كون المرشح مجرد أقرب احتمال. none عندما لا يوجد أي مرشح مناسب.',
     'عند عدم وجود تطابق مناسب أعد candidate_id=null و confidence=none. لا تجبر كل مهمة على تصنيف.',
     'أعد نتيجة واحدة فقط لكل task_id، والتزم بمخطط JSON المطلوب دون نص إضافي.',
-  ].join('\\n');
+  ].join('\n');
 
   const response = await fetchWithTimeout(
     OLLAMA_BASE_URL + '/api/chat',
@@ -173,7 +173,7 @@ export async function reasonAboutTaskBatch(
           { role: 'system', content: system },
           {
             role: 'user',
-            content: 'صنّف المهام التالية اعتمادًا على المرشحين المرجعيين فقط:\\n' +
+            content: 'صنّف المهام التالية اعتمادًا على المرشحين المرجعيين فقط:\n' +
               JSON.stringify(promptData),
           },
         ],
