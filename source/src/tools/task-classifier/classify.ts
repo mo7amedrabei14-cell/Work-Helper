@@ -33,6 +33,7 @@ export interface ClassificationResult {
   matched: number;
   needsReview: number;
   unmatched: number;
+  warnings?: string[];
 }
 
 export type TaxonomyParseResult =
@@ -524,17 +525,22 @@ export function classifyTasks(taskNames: string[], taxonomy: TaxonomyRecord[]): 
 export function toClassificationMatrix(result: ClassificationResult): (string | number)[][] {
   return [
     CLASSIFICATION_COLUMNS.map((column) => column.header),
-    ...result.rows.map((row) => {
-      const confirmed = row.status === 'matched';
-      return [
-        confirmed ? row.activityClassification : '',
-        confirmed ? row.activityType : '',
-        confirmed ? row.activityDetails : '',
-        confirmed ? row.type : '',
-        confirmed ? row.typeName : '',
-        '',
-        row.taskName,
-      ];
-    }),
+    ...result.rows.map((row) => [
+      row.activityClassification,
+      row.activityType,
+      row.activityDetails,
+      row.type,
+      row.typeName,
+      '',
+      row.taskName,
+    ]),
   ];
+}
+
+/** Worksheet row numbers (including the header row) that need human review. */
+export function getUncertainWorksheetRows(result: ClassificationResult): number[] {
+  return result.rows.reduce<number[]>((rows, row, index) => {
+    if (row.status !== 'matched') rows.push(index + 2);
+    return rows;
+  }, []);
 }
