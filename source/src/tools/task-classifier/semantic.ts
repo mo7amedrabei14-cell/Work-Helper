@@ -61,11 +61,149 @@ const STOP_WORDS = new Set([
 ]);
 
 let extractorPromise: Promise<FeatureExtractor> | null = null;
-const referenceVectorCache = new WeakMap<TaxonomyRecord[], Promise<number[][]>>();
-const semanticVectorCache = new Map<string, number[]>();
+const INDEX_DB_NAME = 'work-helper-semantic-cache';
+const INDEX_DB_VERSION = 1;
+const INDEX_STORE_NAME = 'reference-index';
+
+interface StoredReferenceIndex {
+  id: string;
+  modelId: string;
+  rowCount: number;
+  dimensions: number;
+  vectors: Float32Array;
+  savedAt: number;
+}
+
+let indexDatabasePromise: Promise<IDBDatabase | null> | null = null;
+
+function openIndexDatabase(): Promise<IDBDatabase | null> {
+  if (indexDatabasePromise) return indexDatabasePromise;
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+
+  indexDatabasePromise = new Promise((resolve) => {
+    try {
+      const request = indexedDB.open(INDEX_DB_NAME, INDEX_DB_VERSION);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains(INDEX_STORE_NAME)) {
+          database.createObjectStore(INDEX_STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = () => {
+        const database = request.result;
+        database.onversionchange = () => database.close();
+        resolve(database);
+      };
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+
+  return indexDatabasePromise;
+}
+
+function referenceIndexId(records: TaxonomyRecord[]): string {
+  // Include every lookup and output field, plus model identity. Any workbook
+  // change automatically invalidates the old local vectors.
+  const serialized = JSON.stringify(records.map((record) => [
+    record.matchPhrase,
+    record.activityClassification,
+    record.activityType,
+    record.activityDetails,
+    record.type,
+    record.typeName,
+  ]));
+
+  let hashA = 0x811c9dc5;
+  let hashB = 0x9e3779b9;
+  for (let index = 0; index < serialized.length; index++) {
+    const code = serialized.charCodeAt(index);
+    hashA = Math.imul(hashA ^ code, 0x01000193);
+    hashB = Math.imul(hashB ^ (code + (hashB << 6) + (hashB >>> 2)), 0x85ebca6b);
+  }
+
+  return MODEL_ID + ':reference-v1:' + records.length + ':' +
+    (hashA >>> 0).toString(16) + (hashB >>> 0).toString(16);
+}
+
+async function loadStoredReferenceIndex(
+  id: string,
+  expectedRows: number,
+): Promise<number[][] | null> {
+  const database = await openIndexDatabase();
+  if (!database) return null;
+
+  try {
+    const stored = await new Promise<StoredReferenceIndex | undefined>((resolve) => {
+      const transaction = database.transaction(INDEX_STORE_NAME, 'readonly');
+      const request = transaction.objectStore(INDEX_STORE_NAME).get(id);
+      request.onsuccess = () => resolve(request.result as StoredReferenceIndex | undefined);
+      request.onerror = () => resolve(undefined);
+      transaction.onabort = () => resolve(undefined);
+    });
+
+    if (
+      !stored ||
+      stored.id !== id ||
+      stored.modelId !== MODEL_ID ||
+      stored.rowCount !== expectedRows ||
+      !(stored.vectors instanceof Float32Array) ||
+      !Number.isInteger(stored.dimensions) ||
+      stored.dimensions <= 0 ||
+      stored.vectors.length !== stored.rowCount * stored.dimensions
+    ) {
+      return null;
+    }
+
+    const vectors: number[][] = [];
+    for (let row = 0; row < stored.rowCount; row++) {
+      const start = row * stored.dimensions;
+      vectors.push(Array.from(stored.vectors.subarray(start, start + stored.dimensions)));
+    }
+    return vectors;
+  } catch {
+    // Private mode, quota, or browser storage restrictions must never block classification.
+    return null;
+  }
+}
+
+async function saveReferenceIndex(
+  id: string,
+  vectors: number[][],
+): Promise<void> {
+  const database = await openIndexDatabase();
+  if (!database || !vectors.length || !vectors[0]?.length) return;
+
+  try {
+    const dimensions = vectors[0].length;
+    if (vectors.some((vector) => vector.length !== dimensions)) return;
+
+    const packed = new Float32Array(vectors.length * dimensions);
+    vectors.forEach((vector, index) => packed.set(vector, index * dimensions));
+
+    await new Promise<void>((resolve) => {
+      const transaction = database.transaction(INDEX_STORE_NAME, 'readwrite');
+      transaction.objectStore(INDEX_STORE_NAME).put({
+        id,
+        modelId: MODEL_ID,
+        rowCount: vectors.length,
+        dimensions,
+        vectors: packed,
+        savedAt: Date.now(),
+      } satisfies StoredReferenceIndex);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => resolve();
+      transaction.onabort = () => resolve();
+    });
+  } catch {
+    // Classification remains usable if persistent storage is unavailable.
+  }
+}
 
 export interface ClassificationWorkProgress {
-  stage: 'matching' | 'reference-index' | 'embedding';
+  stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding';
   done: number;
   total: number;
 }
@@ -278,51 +416,6 @@ async function encodeTexts(
   }
 
   return vectors;
-}
-
-async function encodeCached(
-  keys: string[],
-  texts: string[],
-  onProgress?: (done: number, total: number) => void,
-): Promise<number[][]> {
-  const missing = new Map<string, string>();
-  keys.forEach((key, index) => {
-    if (!semanticVectorCache.has(key) && !missing.has(key)) {
-      missing.set(key, texts[index]);
-    }
-  });
-
-  const missingEntries = Array.from(missing.entries());
-  if (missingEntries.length) {
-    const vectors = await encodeTexts(
-      missingEntries.map(([, text]) => text),
-      (done) => onProgress?.(done, missingEntries.length),
-    );
-    missingEntries.forEach(([key], index) => semanticVectorCache.set(key, vectors[index]));
-  } else {
-    onProgress?.(keys.length, keys.length);
-  }
-
-  return keys.map((key) => {
-    const vector = semanticVectorCache.get(key);
-    if (!vector) throw new Error('Missing cached semantic vector');
-    return vector;
-  });
-}
-
-async function getReferenceVectors(records: TaxonomyRecord[]): Promise<number[][]> {
-  let cached = referenceVectorCache.get(records);
-  if (!cached) {
-    cached = encodeTexts(records.map(passageFor));
-    referenceVectorCache.set(records, cached);
-    try {
-      return await cached;
-    } catch (error) {
-      referenceVectorCache.delete(records);
-      throw error;
-    }
-  }
-  return cached;
 }
 
 /**
@@ -569,11 +662,24 @@ export async function classifyTasksSemantically(
     const referenceRecords = uniqueReferences.map(([, record]) => record);
     const referenceTexts = referenceRecords.map(passageFor);
 
-    const referenceVectors = await encodeCached(
-      referenceKeys,
-      referenceTexts,
-      (done, total) => onProgress?.({ stage: 'reference-index', done, total }),
-    );
+    const indexId = referenceIndexId(referenceRecords);
+    let referenceVectors = await loadStoredReferenceIndex(indexId, referenceRecords.length);
+
+    if (referenceVectors) {
+      // Daily runs reuse the persisted local index instead of recalculating 5,513 vectors.
+      onProgress?.({
+        stage: 'reference-cache',
+        done: referenceRecords.length,
+        total: referenceRecords.length,
+      });
+    } else {
+      referenceVectors = await encodeTexts(
+        referenceTexts,
+        (done, total) => onProgress?.({ stage: 'reference-index', done, total }),
+      );
+      // Saving is best-effort: a browser storage restriction must not fail the run.
+      await saveReferenceIndex(indexId, referenceVectors);
+    }
 
     // Bound peak memory for large pasted lists. We encode and classify a small
     // batch of queries at a time while retaining the full reference index.
