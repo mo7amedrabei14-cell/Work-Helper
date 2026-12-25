@@ -26,7 +26,7 @@ type SemanticWorkerResponse =
   | { type: 'progress'; progress: ModelProgress }
   | { type: 'ready' }
   | { type: 'result'; result: ClassificationResult }
-  | { type: 'work-progress'; progress: { stage: 'matching' | 'reference-index' | 'embedding'; done: number; total: number } }
+  | { type: 'work-progress'; progress: { stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding'; done: number; total: number } }
   | { type: 'error'; message: string };
 
 const INITIAL_MODEL_PROGRESS: ModelProgress = {
@@ -275,11 +275,13 @@ export default function TextTaskClassifier() {
   const workPercent = workProgress && workProgress.total > 0
     ? Math.min(100, Math.round((workProgress.done / workProgress.total) * 100))
     : 0;
-  const workLabel = workProgress?.stage === 'reference-index'
-    ? 'بناء فهرس دلالي شامل لكل التصنيفات المرجعية'
-    : workProgress?.stage === 'embedding'
-      ? 'تحليل أسماء المهام دلاليًا'
-      : 'مقارنة المهام بجميع التصنيفات المرجعية';
+  const workLabel = workProgress?.stage === 'reference-cache'
+    ? 'تحميل الفهرس الدلالي المحفوظ من قاعدة البيانات المحلية'
+    : workProgress?.stage === 'reference-index'
+      ? 'إنشاء الفهرس الدلالي لأول مرة وحفظه محليًا'
+      : workProgress?.stage === 'embedding'
+        ? 'تحليل أسماء المهام دلاليًا'
+        : 'مقارنة المهام بجميع التصنيفات المرجعية';
 
   const canClassify = !working &&
     !loadingReference &&
