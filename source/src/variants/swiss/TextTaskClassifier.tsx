@@ -22,6 +22,7 @@ type SemanticWorkerResponse =
   | { type: 'progress'; progress: ModelProgress }
   | { type: 'ready' }
   | { type: 'result'; result: ClassificationResult }
+  | { type: 'work-progress'; progress: { stage: 'matching' | 'embedding'; done: number; total: number } }
   | { type: 'error'; message: string };
 
 const INITIAL_MODEL_PROGRESS: ModelProgress = {
@@ -57,6 +58,7 @@ export default function TextTaskClassifier() {
   const [loadingReference, setLoadingReference] = useState(true);
   const [modelStatus, setModelStatus] = useState<ModelProgress>(INITIAL_MODEL_PROGRESS);
   const [working, setWorking] = useState(false);
+  const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'embedding'; done: number; total: number } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
@@ -86,9 +88,14 @@ export default function TextTaskClassifier() {
         setModelStatus({ phase: 'ready', progress: 100, message: 'النموذج جاهز' });
         return;
       }
+      if (message.type === 'work-progress') {
+        setWorkProgress(message.progress);
+        return;
+      }
       if (message.type === 'result') {
         setResult(message.result);
         setWorking(false);
+        setWorkProgress(null);
         return;
       }
       if (message.type === 'error') {
@@ -103,6 +110,7 @@ export default function TextTaskClassifier() {
           setError('حصلت مشكلة أثناء التصنيف الدلالي. حاول تاني.');
         }
         setWorking(false);
+        setWorkProgress(null);
       }
     };
 
@@ -113,6 +121,7 @@ export default function TextTaskClassifier() {
         message: 'تعذر تشغيل محرك التصنيف في الخلفية. حدّث الصفحة وحاول تاني.',
       });
       setWorking(false);
+      setWorkProgress(null);
     };
 
     worker.postMessage({ type: 'prepare' });
@@ -203,6 +212,7 @@ export default function TextTaskClassifier() {
     }
 
     setWorking(true);
+    setWorkProgress({ stage: 'matching', done: 0, total: taskNames.length });
     semanticWorkerRef.current.postMessage({
       type: 'classify',
       taskNames,
@@ -227,6 +237,13 @@ export default function TextTaskClassifier() {
       setDownloading(false);
     }
   };
+
+  const workPercent = workProgress && workProgress.total > 0
+    ? Math.min(100, Math.round((workProgress.done / workProgress.total) * 100))
+    : 0;
+  const workLabel = workProgress?.stage === 'embedding'
+    ? 'تحويل المرشحين إلى تمثيل دلالي'
+    : 'البحث عن العبارات المرجعية وترتيب المرشحين';
 
   const canClassify = !working &&
     !loadingReference &&
@@ -258,6 +275,18 @@ export default function TextTaskClassifier() {
           </div>
         )}
       </div>
+
+      {working && (
+        <div className="w-text-model-status" role="status" aria-live="polite">
+          <div className="w-text-model-line">
+            <span>{workLabel}</span>
+            <span>{workProgress?.done ?? 0} / {workProgress?.total ?? taskNames.length}</span>
+          </div>
+          <div className="w-text-progress" aria-label="تقدم تصنيف المهام">
+            <span style={{ width: workPercent + '%' }} />
+          </div>
+        </div>
+      )}
 
       <label className="w-text-label" htmlFor="task-names-input">أسماء المهام</label>
       <textarea
