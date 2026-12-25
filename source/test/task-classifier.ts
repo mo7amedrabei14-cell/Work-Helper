@@ -204,7 +204,7 @@ const directTie = classifyTasksWithEmbeddings(
     },
   ],
   [[1, 0, 0], [0, 1, 0]],
-  [[0, 1, 0]],
+  [[0.707, 0.707, 0]],
 );
 assert.equal(directTie.rows[0].status, 'review');
 const directTieMatrix = toClassificationMatrix(directTie);
