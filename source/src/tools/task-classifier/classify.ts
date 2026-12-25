@@ -12,6 +12,8 @@ export const CLASSIFICATION_COLUMNS = [
 ] as const;
 
 export interface TaxonomyRecord {
+  /** Search phrase copied from the reference task-name / keyword column (V). */
+  matchPhrase: string;
   activityClassification: string;
   activityType: string;
   activityDetails: string;
@@ -38,7 +40,7 @@ export type TaxonomyParseResult =
   | { ok: true; sheetName: string; records: TaxonomyRecord[] }
   | { ok: false; error: string };
 
-type TaxonomyField = keyof TaxonomyRecord;
+type TaxonomyField = Exclude<keyof TaxonomyRecord, 'matchPhrase'>;
 
 const FIELD_ALIASES: Record<TaxonomyField, string[]> = {
   activityClassification: ['تصنيف النشاط', 'activity classification', 'activity category'],
@@ -48,61 +50,94 @@ const FIELD_ALIASES: Record<TaxonomyField, string[]> = {
   typeName: ['اسم النوع', 'اسم نوع النشاط', 'اسم التصنيف', 'type name', 'classification name'],
 };
 
+const MATCH_PHRASE_ALIASES = [
+  'اسم المهمة', 'اسم الاستمارة', 'اسم النشاط', 'عبارة البحث', 'كلمة البحث',
+  'النص المرجعي', 'المهمة المرجعية', 'task name', 'search phrase', 'keyword', 'match phrase',
+];
 const FIELDS = Object.keys(FIELD_ALIASES) as TaxonomyField[];
 
-function findHeaderMap(headers: unknown[]): Record<TaxonomyField, number> | null {
-  const map = {} as Record<TaxonomyField, number>;
+interface HeaderMap {
+  fields: Record<TaxonomyField, number>;
+  matchPhrase: number;
+}
+
+function findHeaderMap(headers: unknown[]): HeaderMap | null {
+  const fields = {} as Record<TaxonomyField, number>;
 
   for (const field of FIELDS) {
-    map[field] = -1;
+    fields[field] = -1;
     const aliases = FIELD_ALIASES[field].map(normalizeAr);
     for (let i = 0; i < headers.length; i++) {
       const header = normalizeAr(headers[i]);
       if (!header) continue;
       if (aliases.some((alias) => header === alias || (alias.length > 6 && header.includes(alias)))) {
-        map[field] = i;
+        fields[field] = i;
         break;
       }
     }
   }
 
-  return FIELDS.every((field) => map[field] >= 0) ? map : null;
+  if (!FIELDS.every((field) => fields[field] >= 0)) return null;
+
+  const phraseAliases = MATCH_PHRASE_ALIASES.map(normalizeAr);
+  let matchPhrase = -1;
+  for (let i = 0; i < headers.length; i++) {
+    const header = normalizeAr(headers[i]);
+    if (header && phraseAliases.some((alias) => header === alias)) {
+      matchPhrase = i;
+      break;
+    }
+  }
+
+  return { fields, matchPhrase };
 }
 
-/** Finds the five taxonomy columns in any worksheet; event type is deliberately ignored. */
+/**
+ * Reads all taxonomy sheets. The optional match phrase is the reference text
+ * searched for inside each task name, equivalent to SEARCH(Reference!V:V, task).
+ * W:AA (the five classification fields) are copied from that same row.
+ */
 export function parseTaxonomySheets(sheets: SheetTable[]): TaxonomyParseResult {
   const expected = 'تصنيف النشاط، نوع النشاط، تفاصيل النشاط، النوع، اسم النوع';
+  const records: TaxonomyRecord[] = [];
+  const seen = new Set<string>();
+  const usedSheets: string[] = [];
 
   for (const sheet of sheets) {
     const limit = Math.min(sheet.rows.length, 30);
+    let sheetHasRecords = false;
 
     for (let headerRow = 0; headerRow < limit; headerRow++) {
       const mapping = findHeaderMap(sheet.rows[headerRow] ?? []);
       if (!mapping) continue;
 
-      const records: TaxonomyRecord[] = [];
-      const seen = new Set<string>();
-
       for (let rowIndex = headerRow + 1; rowIndex < sheet.rows.length; rowIndex++) {
         const row = sheet.rows[rowIndex] ?? [];
         const record: TaxonomyRecord = {
-          activityClassification: cellText(row[mapping.activityClassification]),
-          activityType: cellText(row[mapping.activityType]),
-          activityDetails: cellText(row[mapping.activityDetails]),
-          type: cellText(row[mapping.type]),
-          typeName: cellText(row[mapping.typeName]),
+          matchPhrase: mapping.matchPhrase >= 0 ? cellText(row[mapping.matchPhrase]) : '',
+          activityClassification: cellText(row[mapping.fields.activityClassification]),
+          activityType: cellText(row[mapping.fields.activityType]),
+          activityDetails: cellText(row[mapping.fields.activityDetails]),
+          type: cellText(row[mapping.fields.type]),
+          typeName: cellText(row[mapping.fields.typeName]),
         };
 
         if (!record.typeName) continue;
-        const key = FIELDS.map((field) => normalizeAr(record[field])).join('\u001f');
+        const key = [
+          normalizeAr(record.matchPhrase),
+          ...FIELDS.map((field) => normalizeAr(record[field])),
+        ].join('\u001f');
         if (seen.has(key)) continue;
         seen.add(key);
         records.push(record);
+        sheetHasRecords = true;
       }
-
-      if (records.length) return { ok: true, sheetName: sheet.name, records };
     }
+
+    if (sheetHasRecords) usedSheets.push(sheet.name);
   }
+
+  if (records.length) return { ok: true, sheetName: usedSheets.join('، '), records };
 
   return {
     ok: false,
@@ -115,8 +150,8 @@ const STOP_WORDS = new Set([
   'هذا', 'هذه', 'ذلك', 'تلك', 'التي', 'الذي', 'الذين', 'هو', 'هي', 'هم', 'هن',
   'كان', 'كانت', 'يكون', 'تكون', 'حيث', 'خلال', 'بعد', 'قبل', 'ضمن', 'لدي',
   'بشأن', 'بهدف', 'بخصوص', 'بشكل', 'بما', 'عند', 'اثناء', 'نحو', 'حتى', 'بين',
-  'او', 'كل', 'بعض', 'مهمه', 'المهمه', 'نشاط', 'انشطه', 'عمليه', 'العمليه',
-  'تنفيذ', 'القيام', 'المتعلقه', 'الخاصه',
+  'او', 'كل', 'بعض', 'مهمه', 'المهمه', 'استماره', 'استمارات', 'نشاط', 'انشطه',
+  'عمليه', 'العمليه', 'تنفيذ', 'القيام', 'المتعلقه', 'الخاصه',
 ]);
 
 // Domain vocabulary bridges common wording differences in Egyptian operations.
@@ -147,8 +182,6 @@ for (const group of SYNONYM_GROUPS) {
 function lightStem(token: string): string {
   let value = token;
 
-  // Strip attached conjunctions/prepositions together with the definite article:
-  // والـ، بالـ، كالـ، فالـ، وللـ، فللـ، للـ. This is common in Arabic task titles.
   if (/^(وال|بال|كال|فال|ولل|فلل)/.test(value) && value.length > 6) value = value.slice(3);
   else if (value.startsWith('لل') && value.length > 5) value = value.slice(2);
   else if (value.startsWith('ال') && value.length > 4) value = value.slice(2);
@@ -198,153 +231,187 @@ function diceSimilarity(left: Set<string>, right: Set<string>): number {
   return (2 * overlap) / (left.size + right.size);
 }
 
-const FIELD_WEIGHTS: Record<TaxonomyField, number> = {
-  activityClassification: 0.55,
-  activityType: 0.82,
-  activityDetails: 1.12,
-  type: 0.96,
-  typeName: 1.35,
-};
-
 interface IndexedRecord {
   record: TaxonomyRecord;
+  phraseTokens: Set<string>;
   fields: Record<TaxonomyField, Set<string>>;
   allTokens: Set<string>;
-  typeNameGrams: Set<string>;
-  activityTypeGrams: Set<string>;
-  detailsGrams: Set<string>;
-  normalizedName: string;
+  phraseGrams: Set<string>;
+  fieldTokens: Set<string>;
+  normalizedPhrase: string;
 }
 
 function indexRecord(record: TaxonomyRecord): IndexedRecord {
   const fields = {} as Record<TaxonomyField, Set<string>>;
   for (const field of FIELDS) fields[field] = tokenSet(record[field]);
 
-  const allTokens = new Set<string>();
+  const phraseTokens = tokenSet(record.matchPhrase);
+  const allTokens = new Set<string>(phraseTokens);
+  const fieldTokens = new Set<string>();
   for (const field of FIELDS) {
-    for (const token of fields[field]) allTokens.add(token);
+    for (const token of fields[field]) {
+      allTokens.add(token);
+      fieldTokens.add(token);
+    }
   }
 
   return {
     record,
+    phraseTokens,
     fields,
     allTokens,
-    typeNameGrams: charGrams(record.typeName),
-    activityTypeGrams: charGrams(record.activityType),
-    detailsGrams: charGrams(record.activityDetails),
-    normalizedName: normalizeAr(record.typeName),
+    phraseGrams: charGrams(record.matchPhrase),
+    fieldTokens,
+    normalizedPhrase: normalizeAr(record.matchPhrase),
+  };
+}
+
+function resultFor(record: TaxonomyRecord | null, score: number, status: ClassifiedTaskRow['status']): Omit<ClassifiedTaskRow, 'taskName'> {
+  return {
+    matchPhrase: record?.matchPhrase ?? '',
+    activityClassification: record?.activityClassification ?? '',
+    activityType: record?.activityType ?? '',
+    activityDetails: record?.activityDetails ?? '',
+    type: record?.type ?? '',
+    typeName: record?.typeName ?? '',
+    eventType: '',
+    score: Number(score.toFixed(4)),
+    status,
+    matchedType: record?.typeName ?? '',
   };
 }
 
 /**
- * Local semantic-style matching: Arabic normalization, domain synonyms,
- * light stemming, field-weighted TF-IDF-like scoring and fuzzy character
- * similarity. It does not call a server or an external AI model.
+ * Reference-first local matching:
+ * 1) Find reference phrases contained in the task name (SEARCH equivalent).
+ * 2) Prefer the longest / most specific matching phrase.
+ * 3) If none is contained, rank candidates by phrase-token coverage and Arabic
+ *    fuzzy similarity; uncertain results remain blank rather than guessed.
  */
 export function classifyTasks(taskNames: string[], taxonomy: TaxonomyRecord[]): ClassificationResult {
   const indexed = taxonomy.map(indexRecord);
-  const documentFrequency = new Map<string, number>();
+  const phraseInverted = new Map<string, number[]>();
+  const legacyInverted = new Map<string, number[]>();
 
-  for (const entry of indexed) {
-    for (const token of entry.allTokens) {
-      documentFrequency.set(token, (documentFrequency.get(token) ?? 0) + 1);
-    }
-  }
-
-  const idf = new Map<string, number>();
-  for (const [token, frequency] of documentFrequency) {
-    idf.set(token, Math.log(1 + (indexed.length + 0.5) / (frequency + 0.5)));
-  }
-
-  const inverted = new Map<string, number[]>();
   for (let i = 0; i < indexed.length; i++) {
-    for (const token of indexed[i].allTokens) {
-      const list = inverted.get(token) ?? [];
+    const entry = indexed[i];
+    const index = entry.normalizedPhrase ? phraseInverted : legacyInverted;
+    const tokens = entry.normalizedPhrase ? entry.phraseTokens : entry.allTokens;
+
+    for (const token of tokens) {
+      const list = index.get(token) ?? [];
       list.push(i);
-      inverted.set(token, list);
+      index.set(token, list);
     }
   }
 
   const uniqueResults = new Map<string, Omit<ClassifiedTaskRow, 'taskName'>>();
+
   for (const taskName of taskNames) {
     const normalizedTask = normalizeAr(taskName);
     if (!normalizedTask || uniqueResults.has(normalizedTask)) continue;
 
     const queryTokens = tokenSet(taskName);
     if (!queryTokens.size || !indexed.length) {
-      uniqueResults.set(normalizedTask, {
-        activityClassification: '', activityType: '', activityDetails: '', type: '',
-        typeName: '', eventType: '', score: 0, status: 'unmatched', matchedType: '',
-      });
+      uniqueResults.set(normalizedTask, resultFor(null, 0, 'unmatched'));
       continue;
     }
 
     const candidateIds = new Set<number>();
     for (const token of queryTokens) {
-      for (const id of inverted.get(token) ?? []) candidateIds.add(id);
+      for (const id of phraseInverted.get(token) ?? []) candidateIds.add(id);
+      for (const id of legacyInverted.get(token) ?? []) candidateIds.add(id);
+    }
+
+    // The formula's SEARCH behavior: a reference phrase must occur inside the
+    // task title. When several phrases occur, the longest one is most specific.
+    const contained = Array.from(candidateIds)
+      .filter((id) => indexed[id].normalizedPhrase.length >= 3 && normalizedTask.includes(indexed[id].normalizedPhrase))
+      .sort((a, b) =>
+        indexed[b].normalizedPhrase.length - indexed[a].normalizedPhrase.length ||
+        indexed[b].phraseTokens.size - indexed[a].phraseTokens.size ||
+        a - b
+      );
+
+    if (contained.length) {
+      const best = indexed[contained[0]];
+      uniqueResults.set(normalizedTask, resultFor(best.record, 1, 'matched'));
+      continue;
     }
 
     const queryGrams = charGrams(taskName);
     const ranked = Array.from(candidateIds).map((id) => {
       const entry = indexed[id];
+      let phraseOverlap = 0;
+      for (const token of queryTokens) {
+        if (entry.phraseTokens.has(token)) phraseOverlap++;
+      }
+
+      if (entry.phraseTokens.size) {
+        let fieldOverlap = 0;
+        for (const token of queryTokens) if (entry.fieldTokens.has(token)) fieldOverlap++;
+        const phraseCoverage = phraseOverlap / entry.phraseTokens.size;
+        const queryCoverage = phraseOverlap / queryTokens.size;
+        const phraseSimilarity = diceSimilarity(queryGrams, entry.phraseGrams);
+        const fieldCoverage = fieldOverlap / queryTokens.size;
+        const score = Math.min(1,
+          phraseCoverage * 0.62 +
+          queryCoverage * 0.20 +
+          phraseSimilarity * 0.13 +
+          fieldCoverage * 0.05
+        );
+        return { entry, score, matchedTokens: phraseOverlap };
+      }
+
+      // Backwards-compatible path for reference sheets that contain only
+      // the five classification fields and no task-name / search-phrase column.
       let numerator = 0;
       let denominator = 0;
       let matchedTokens = 0;
-
       for (const token of queryTokens) {
-        const weight = idf.get(token) ?? 1;
-        denominator += weight;
+        denominator += 1;
         let bestFieldWeight = 0;
-        for (const field of FIELDS) {
-          if (entry.fields[field].has(token)) bestFieldWeight = Math.max(bestFieldWeight, FIELD_WEIGHTS[field]);
-        }
+        if (entry.fields.typeName.has(token)) bestFieldWeight = 1.35;
+        else if (entry.fields.activityDetails.has(token)) bestFieldWeight = 1.12;
+        else if (entry.fields.type.has(token)) bestFieldWeight = 0.96;
+        else if (entry.fields.activityType.has(token)) bestFieldWeight = 0.82;
+        else if (entry.fields.activityClassification.has(token)) bestFieldWeight = 0.55;
         if (bestFieldWeight > 0) {
-          numerator += weight * (bestFieldWeight / 1.35);
+          numerator += bestFieldWeight / 1.35;
           matchedTokens++;
         }
       }
-
       const tokenScore = denominator ? numerator / denominator : 0;
-      const nameSimilarity = diceSimilarity(queryGrams, entry.typeNameGrams);
-      const activitySimilarity = diceSimilarity(queryGrams, entry.activityTypeGrams) * 0.9;
-      const detailsSimilarity = diceSimilarity(queryGrams, entry.detailsGrams) * 0.82;
-      const charScore = Math.max(nameSimilarity, activitySimilarity, detailsSimilarity);
-      const exactName = normalizedTask === entry.normalizedName;
-      const score = exactName ? 1 : Math.min(1, tokenScore * 0.82 + charScore * 0.18);
-
-      return { entry, score, matchedTokens };
+      const charScore = Math.max(
+        diceSimilarity(queryGrams, charGrams(entry.record.typeName)),
+        diceSimilarity(queryGrams, charGrams(entry.record.activityType)) * 0.9,
+        diceSimilarity(queryGrams, charGrams(entry.record.activityDetails)) * 0.82,
+      );
+      return { entry, score: tokenScore * 0.82 + charScore * 0.18, matchedTokens };
     }).sort((a, b) => b.score - a.score);
 
     const best = ranked[0];
     const secondScore = ranked[1]?.score ?? 0;
     const bestScore = best?.score ?? 0;
     const margin = bestScore - secondScore;
+    const hasPhrase = Boolean(best?.entry.normalizedPhrase);
+    const enoughEvidence = Boolean(best && best.matchedTokens >= (hasPhrase ? 2 : 1));
 
     const status: ClassifiedTaskRow['status'] =
-      best && bestScore >= 0.60 && margin >= 0.075 && best.matchedTokens >= 1 ? 'matched' :
-      best && bestScore >= 0.30 ? 'review' :
+      best && enoughEvidence && bestScore >= 0.58 && margin >= 0.06 ? 'matched' :
+      best && enoughEvidence && bestScore >= 0.32 ? 'review' :
       'unmatched';
 
-    const record = best && status !== 'unmatched' ? best.entry.record : null;
-    uniqueResults.set(normalizedTask, {
-      activityClassification: record?.activityClassification ?? '',
-      activityType: record?.activityType ?? '',
-      activityDetails: record?.activityDetails ?? '',
-      type: record?.type ?? '',
-      typeName: record?.typeName ?? '',
-      eventType: '',
-      score: Number(bestScore.toFixed(4)),
+    uniqueResults.set(normalizedTask, resultFor(
+      best && status !== 'unmatched' ? best.entry.record : null,
+      bestScore,
       status,
-      matchedType: record?.typeName ?? '',
-    });
+    ));
   }
 
   const rows: ClassifiedTaskRow[] = taskNames.map((taskName) => ({
     taskName,
-    ...(uniqueResults.get(normalizeAr(taskName)) ?? {
-      activityClassification: '', activityType: '', activityDetails: '', type: '',
-      typeName: '', eventType: '', score: 0, status: 'unmatched' as const, matchedType: '',
-    }),
+    ...(uniqueResults.get(normalizeAr(taskName)) ?? resultFor(null, 0, 'unmatched')),
   }));
 
   return {
