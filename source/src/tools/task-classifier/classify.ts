@@ -124,7 +124,9 @@ export function parseTaxonomySheets(sheets: SheetTable[]): TaxonomyParseResult {
           typeName: cellText(row[mapping.fields.typeName]),
         };
 
-        if (!record.typeName) continue;
+        // V:AA is a reference row even when one of its five output cells is blank.
+        // Keep it as long as it contains a lookup phrase or at least one output value.
+        if (!record.matchPhrase && !FIELDS.some((field) => record[field])) continue;
         const key = [
           normalizeAr(record.matchPhrase),
           ...FIELDS.map((field) => normalizeAr(record[field])),
@@ -522,14 +524,17 @@ export function classifyTasks(taskNames: string[], taxonomy: TaxonomyRecord[]): 
 export function toClassificationMatrix(result: ClassificationResult): (string | number)[][] {
   return [
     CLASSIFICATION_COLUMNS.map((column) => column.header),
-    ...result.rows.map((row) => [
-      row.activityClassification,
-      row.activityType,
-      row.activityDetails,
-      row.type,
-      row.typeName,
-      '',
-      row.taskName,
-    ]),
+    ...result.rows.map((row) => {
+      const confirmed = row.status === 'matched';
+      return [
+        confirmed ? row.activityClassification : '',
+        confirmed ? row.activityType : '',
+        confirmed ? row.activityDetails : '',
+        confirmed ? row.type : '',
+        confirmed ? row.typeName : '',
+        '',
+        row.taskName,
+      ];
+    }),
   ];
 }
