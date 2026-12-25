@@ -3,12 +3,12 @@ import taxonomyWorkbookUrl from '../../tools/task-classifier/التصنيفات.
 import { readSheets, writeXlsx } from '../../lib/excel';
 import {
   CLASSIFICATION_COLUMNS,
-  classifyTasks,
   parseTaxonomySheets,
   toClassificationMatrix,
   type ClassificationResult,
   type TaxonomyRecord,
 } from '../../tools/task-classifier/classify';
+import { classifyTasksSemantically } from '../../tools/task-classifier/semantic';
 
 export default function TextTaskClassifier() {
   const [taskText, setTaskText] = useState('');
@@ -74,9 +74,12 @@ export default function TextTaskClassifier() {
     setWorking(true);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
-      setResult(classifyTasks(taskNames, taxonomy));
-    } catch {
-      setError('حصلت مشكلة أثناء تصنيف المهام. راجع النص وحاول تاني.');
+      setResult(await classifyTasksSemantically(taskNames, taxonomy));
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      setError(reason.includes('SEMANTIC_MODEL_LOAD_FAILED')
+        ? 'تنزيل نموذج الفهم الدلالي لم يكتمل. اتأكد من اتصال الإنترنت في أول تشغيل؛ أسماء المهام نفسها لا يتم رفعها لأي API.'
+        : 'حصلت مشكلة أثناء التصنيف الدلالي. راجع النص وحاول تاني.');
     } finally {
       setWorking(false);
     }
@@ -158,7 +161,7 @@ export default function TextTaskClassifier() {
       {result && (
         <div className="w-text-summary" role="status" aria-live="polite">
           <span><b>{result.rows.length.toLocaleString('ar-EG')}</b> إجمالي المهام</span>
-          <span><b>{result.matched.toLocaleString('ar-EG')}</b> مطابقة مباشرة</span>
+          <span><b>{result.matched.toLocaleString('ar-EG')}</b> تصنيف بثقة عالية</span>
           <span><b>{result.needsReview.toLocaleString('ar-EG')}</b> اقتراحات للمراجعة</span>
           <span><b>{result.unmatched.toLocaleString('ar-EG')}</b> بدون تطابق</span>
         </div>
