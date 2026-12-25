@@ -7,23 +7,13 @@ import {
 } from '../../tools/task-classifier/classify';
 import { writeXlsx } from '../../lib/excel';
 import { reduced, useCountUp } from '../shared/motion';
-import type { ReadyData, useMissionSheet } from '../../lib/useMissionSheet';
+import type { ReadyData } from '../../lib/useMissionSheet';
 
 const PREVIEW_ROWS = 11;
-type Sheet = ReturnType<typeof useMissionSheet>;
 
-export default function Result({
-  data,
-  onReset,
-  sheet,
-}: {
-  data: ReadyData;
-  onReset: () => void;
-  sheet: Sheet;
-}) {
+export default function Result({ data, onReset }: { data: ReadyData; onReset: () => void }) {
   const { result, fileName, classification } = data;
   const root = useRef<HTMLDivElement>(null);
-  const classificationInputRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [classificationBusy, setClassificationBusy] = useState(false);
@@ -93,13 +83,13 @@ export default function Result({
     try {
       const base = fileName.replace(/\.[^.]+$/, '');
       await writeXlsx({
-        sheetName: 'تصنيف المهام',
+        sheetName: 'المهام المصنفة',
         columns: CLASSIFICATION_COLUMNS,
         matrix: toClassificationMatrix(classification),
-        fileName: 'تصنيف_المهام_' + base + '.xlsx',
+        fileName: 'المهام_المصنفة_' + base + '.xlsx',
       });
     } catch {
-      setError('ملف التصنيفات مش اتعمل. جرّب تاني.');
+      setError('ملف المهام المصنفة مش اتعمل. جرّب تاني.');
     } finally {
       setClassificationBusy(false);
     }
@@ -169,86 +159,21 @@ export default function Result({
         <div className="w-res-foot">
           <div className="w-actions">
             <button type="button" className="w-cta" onClick={download} disabled={busy}>
-              {busy ? 'بيتحمّل…' : 'نزّل الملف'}
+              {busy ? 'بيتحمّل…' : 'تحميل الملف'}
               <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
             </button>
+            {classification && (
+              <button type="button" className="w-cta" onClick={downloadClassification} disabled={classificationBusy}>
+                {classificationBusy ? 'بيجهز…' : 'تحميل المهام المصنفة'}
+                <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
+              </button>
+            )}
             <button type="button" className="w-ghost w-ghost-copy" onClick={copy}>{copied ? 'تم النسخ' : 'نسخ الجدول'}</button>
             <button type="button" className="w-ghost" onClick={onReset}>ملف جديد</button>
           </div>
           <em>{error || notes.join(' · ')}</em>
         </div>
       </div>
-
-      <section className="w-classifier-panel">
-        <input
-          ref={classificationInputRef}
-          type="file"
-          accept=".xlsx,.xls,.xlsm"
-          hidden
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            if (file) void sheet.handleClassificationFile(file);
-            event.currentTarget.value = '';
-          }}
-        />
-        <div className="w-classifier-head">
-          <div>
-            <h2>تصنيف أسماء المهام</h2>
-            <p>مطابقة معنى كل اسم مع بيانات المرجع الخمسة، مش اشتراط تطابق الاسم حرفيًا.</p>
-          </div>
-          <span>{sheet.classificationFileName || 'لا يوجد مرجع محمّل'}</span>
-        </div>
-
-        {classification ? (
-          <>
-            <div className="w-classifier-stats">
-              <div><b>{classification.rows.length.toLocaleString('ar-EG')}</b><span>إجمالي الأسماء</span></div>
-              <div><b>{classification.matched.toLocaleString('ar-EG')}</b><span>مطابقة قوية</span></div>
-              <div><b>{classification.needsReview.toLocaleString('ar-EG')}</b><span>تحتاج مراجعة</span></div>
-              <div><b>{classification.unmatched.toLocaleString('ar-EG')}</b><span>غير مصنف</span></div>
-            </div>
-            <p className="w-classifier-note">
-              التصنيف هنا محلي بالكامل. الحالات المحتملة يظهر لها أفضل اقتراح مع علامة مراجعة، وغير المؤكدة تظل حقول تصنيفها فارغة. عمود «نوع الحدث» فارغ دائمًا.
-            </p>
-            <div className="w-classifier-preview">
-              <table>
-                <thead><tr><th>اسم المهمة</th><th>اسم النوع المقترح</th><th>الحالة</th></tr></thead>
-                <tbody>
-                  {classification.rows.slice(0, 10).map((row, index) => (
-                    <tr key={index}>
-                      <td>{row.taskName}</td>
-                      <td>{row.typeName || '—'}</td>
-                      <td>
-                        <span className={'w-classifier-badge ' + row.status}>
-                          {row.status === 'matched' ? 'مطابقة قوية' : row.status === 'review' ? 'مراجعة' : 'غير مصنف'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {classification.rows.length > 10 && (
-                <p className="w-classifier-footnote">عرض أول 10 أسماء فقط من أصل {classification.rows.length.toLocaleString('ar-EG')}.</p>
-              )}
-            </div>
-            <div className="w-classifier-actions">
-              <button type="button" className="w-cta" onClick={downloadClassification} disabled={classificationBusy}>
-                {classificationBusy ? 'بيجهز ملف التصنيف…' : 'تنزيل شيت التصنيفات'}
-                <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
-              </button>
-              <button type="button" className="w-ghost" onClick={() => classificationInputRef.current?.click()} disabled={sheet.classificationBusy}>تغيير شيت التصنيفات</button>
-            </div>
-          </>
-        ) : (
-          <div className="w-classifier-empty">
-            <p>{sheet.classificationError || 'حمّل شيت التصنيفات الذي يحتوي على الأعمدة الخمسة المرجعية، وسيتم تصنيف أسماء المهام مع الحفاظ على ترتيبها.'}</p>
-            <button type="button" className="w-cta" onClick={() => classificationInputRef.current?.click()} disabled={sheet.classificationBusy}>
-              {sheet.classificationBusy ? 'بنقرا المرجع…' : 'تحميل شيت التصنيفات'}
-              <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m0 0 5 5m-5-5-5 5" /></svg></b>
-            </button>
-          </div>
-        )}
-      </section>
     </div>
   );
 }
