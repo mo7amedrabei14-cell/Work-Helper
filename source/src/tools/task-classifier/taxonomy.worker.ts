@@ -2,37 +2,63 @@ import * as XLSX from 'xlsx';
 import { parseTaxonomySheets, type TaxonomyParseResult } from './classify';
 import type { SheetTable } from '../../lib/excel';
 
+type TaxonomyWorkerRequest = { type: 'parse'; bytes: ArrayBuffer };
+type TaxonomyWorkerResponse =
+  | { type: 'status'; stage: 'reading' | 'converting'; sheet?: string; index?: number; total?: number }
+  | { type: 'result'; result: TaxonomyParseResult };
+
 const workerScope = self as unknown as {
-  addEventListener: (type: 'message', listener: (event: MessageEvent<ArrayBuffer>) => void) => void;
-  postMessage: (message: TaxonomyParseResult) => void;
+  addEventListener: (type: 'message', listener: (event: MessageEvent<TaxonomyWorkerRequest>) => void) => void;
+  postMessage: (message: TaxonomyWorkerResponse) => void;
 };
 
 workerScope.addEventListener('message', (event) => {
   try {
-    const workbook = XLSX.read(event.data, {
+    workerScope.postMessage({ type: 'status', stage: 'reading' });
+
+    const workbook = XLSX.read(event.data.bytes, {
       type: 'array',
       cellDates: false,
       cellNF: false,
       cellText: false,
     });
 
-    const sheets: SheetTable[] = workbook.SheetNames.flatMap((name) => {
+    const sheets: SheetTable[] = [];
+    const names = workbook.SheetNames;
+
+    for (let index = 0; index < names.length; index++) {
+      const name = names[index];
+      workerScope.postMessage({
+        type: 'status',
+        stage: 'converting',
+        sheet: name,
+        index: index + 1,
+        total: names.length,
+      });
+
       const worksheet = workbook.Sheets[name];
-      if (!worksheet) return [];
+      if (!worksheet) continue;
       const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
         header: 1,
         raw: true,
         defval: null,
         blankrows: false,
       });
-      return rows.length ? [{ name, rows }] : [];
-    });
+      if (rows.length) sheets.push({ name, rows });
+    }
 
-    workerScope.postMessage(parseTaxonomySheets(sheets));
-  } catch {
     workerScope.postMessage({
-      ok: false,
-      error: 'تعذر قراءة ملف التصنيفات المرجعي.',
+      type: 'result',
+      result: parseTaxonomySheets(sheets),
+    });
+  } catch (error) {
+    workerScope.postMessage({
+      type: 'result',
+      result: {
+        ok: false,
+        error: 'تعذر قراءة ملف التصنيفات المرجعي: ' +
+          (error instanceof Error ? error.message : String(error)),
+      },
     });
   }
 });
