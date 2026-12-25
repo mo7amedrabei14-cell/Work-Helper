@@ -15,12 +15,11 @@ const STAGES: { key: string; label: string }[] = [
 const STEPS = [
   { n: '01', label: 'ارفع الشيت', hint: 'xlsx · csv' },
   { n: '02', label: 'راجع النتيجة', hint: 'صف لكل خدمة' },
-  { n: '03', label: 'نزّل الملف', hint: 'بنفس كود الغرفة' },
+  { n: '03', label: 'نزّل الملفين', hint: 'المعالجة والتصنيف' },
 ];
 
 export default function Upload({ sheet }: { sheet: Sheet }) {
   const root = useRef<HTMLDivElement>(null);
-  const classificationInputRef = useRef<HTMLInputElement>(null);
   const busy = sheet.phase === 'busy';
   const failed = sheet.phase === 'error';
 
@@ -48,18 +47,6 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
 
   return (
     <div className="w-upload" ref={root}>
-      <input
-        ref={classificationInputRef}
-        type="file"
-        accept=".xlsx,.xls,.xlsm"
-        hidden
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          if (file) void sheet.handleClassificationFile(file);
-          event.currentTarget.value = '';
-        }}
-      />
-
       <div className="w-hero">
         <h1 className="w-h1">
           <span className="w-line"><span>ارفع الشيت.</span></span>
@@ -152,23 +139,8 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
             {showStatus ? 'بنجهز…' : failed ? 'جرّب ملف تاني' : 'اختار ملف'}
             <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H6m0 0 5-5m-5 5 5 5" /></svg></b>
           </button>
-          <button
-            type="button"
-            className="w-cta w-cta-secondary"
-            disabled={sheet.classificationBusy || showStatus}
-            onClick={() => classificationInputRef.current?.click()}
-          >
-            {sheet.classificationBusy ? 'بنقرا المرجع…' : sheet.classificationFileName ? 'تغيير شيت التصنيفات' : 'تحميل شيت التصنيفات'}
-            <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m0 0 5 5m-5-5-5 5" /></svg></b>
-          </button>
         </div>
-        <span className="w-hint">الأول ملف المهام، والتصنيفات مرجع اختياري للتصنيف.</span>
-        {sheet.classificationFileName && (
-          <span className="w-reference-status">
-            المرجع جاهز · {sheet.classificationCount.toLocaleString('ar-EG')} نوع · {sheet.classificationFileName} · {sheet.classificationSheetName}
-          </span>
-        )}
-        {sheet.classificationError && <span className="w-reference-error">{sheet.classificationError}</span>}
+        {sheet.taxonomyError && <span className="w-reference-error">{sheet.taxonomyError}</span>}
       </div>
     </div>
   );
