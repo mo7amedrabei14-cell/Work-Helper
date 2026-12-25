@@ -26,7 +26,7 @@ type SemanticWorkerResponse =
   | { type: 'progress'; progress: ModelProgress }
   | { type: 'ready' }
   | { type: 'result'; result: ClassificationResult }
-  | { type: 'work-progress'; progress: { stage: 'matching' | 'embedding'; done: number; total: number } }
+  | { type: 'work-progress'; progress: { stage: 'matching' | 'reference-index' | 'embedding'; done: number; total: number } }
   | { type: 'error'; message: string };
 
 const INITIAL_MODEL_PROGRESS: ModelProgress = {
@@ -63,7 +63,7 @@ export default function TextTaskClassifier() {
   const [referenceStatus, setReferenceStatus] = useState('بنحمّل ملف التصنيفات المرجعي…');
   const [modelStatus, setModelStatus] = useState<ModelProgress>(INITIAL_MODEL_PROGRESS);
   const [working, setWorking] = useState(false);
-  const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'embedding'; done: number; total: number } | null>(null);
+  const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'reference-index' | 'embedding'; done: number; total: number } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
@@ -275,9 +275,11 @@ export default function TextTaskClassifier() {
   const workPercent = workProgress && workProgress.total > 0
     ? Math.min(100, Math.round((workProgress.done / workProgress.total) * 100))
     : 0;
-  const workLabel = workProgress?.stage === 'embedding'
-    ? 'تحويل المرشحين إلى تمثيل دلالي'
-    : 'البحث عن العبارات المرجعية وترتيب المرشحين';
+  const workLabel = workProgress?.stage === 'reference-index'
+    ? 'بناء فهرس دلالي شامل لكل التصنيفات المرجعية'
+    : workProgress?.stage === 'embedding'
+      ? 'تحليل أسماء المهام دلاليًا'
+      : 'مقارنة المهام بجميع التصنيفات المرجعية';
 
   const canClassify = !working &&
     !loadingReference &&
