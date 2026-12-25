@@ -1,64 +1,187 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import taxonomyWorkbookUrl from '../../tools/task-classifier/التصنيفات.xlsx?url';
-import { readSheets, writeXlsx } from '../../lib/excel';
+import { writeXlsx } from '../../lib/excel';
 import {
   CLASSIFICATION_COLUMNS,
-  parseTaxonomySheets,
   toClassificationMatrix,
   type ClassificationResult,
   type TaxonomyRecord,
+  type TaxonomyParseResult,
 } from '../../tools/task-classifier/classify';
-import { classifyTasksSemantically } from '../../tools/task-classifier/semantic';
+
+type ModelProgress = {
+  phase: 'starting' | 'downloading' | 'ready' | 'error';
+  progress: number | null;
+  file?: string;
+  loaded?: number;
+  total?: number;
+  message?: string;
+};
+
+type SemanticWorkerResponse =
+  | { type: 'progress'; progress: ModelProgress }
+  | { type: 'ready' }
+  | { type: 'result'; result: ClassificationResult }
+  | { type: 'error'; message: string };
+
+const INITIAL_MODEL_PROGRESS: ModelProgress = {
+  phase: 'starting',
+  progress: null,
+  message: 'بنجهز نموذج الفهم الدلالي',
+};
+
+function formatBytes(value?: number): string {
+  if (!value || !Number.isFinite(value)) return '';
+  return value >= 1024 * 1024
+    ? (value / (1024 * 1024)).toFixed(1) + ' MB'
+    : Math.round(value / 1024) + ' KB';
+}
+
+function modelStatusText(status: ModelProgress): string {
+  if (status.phase === 'ready') return 'نموذج الفهم الدلالي جاهز على جهازك';
+  if (status.phase === 'error') return 'تعذر تحميل نموذج الفهم الدلالي';
+  if (status.phase === 'downloading') {
+    const percent = status.progress == null ? '' : ' · ' + Math.round(status.progress) + '%';
+    const size = status.loaded && status.total
+      ? ' · ' + formatBytes(status.loaded) + ' / ' + formatBytes(status.total)
+      : '';
+    return 'جارٍ تنزيل نموذج الفهم الدلالي' + percent + size;
+  }
+  return status.message || 'بنجهز نموذج الفهم الدلالي';
+}
 
 export default function TextTaskClassifier() {
   const [taskText, setTaskText] = useState('');
   const [taxonomy, setTaxonomy] = useState<TaxonomyRecord[] | null>(null);
   const [taxonomyError, setTaxonomyError] = useState('');
   const [loadingReference, setLoadingReference] = useState(true);
+  const [modelStatus, setModelStatus] = useState<ModelProgress>(INITIAL_MODEL_PROGRESS);
   const [working, setWorking] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
+  const semanticWorkerRef = useRef<Worker | null>(null);
 
   const taskNames = useMemo(
     () => taskText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
     [taskText],
   );
 
+  // The model initializes and downloads as soon as this page opens, in a worker.
+  // It no longer waits for the first classification click and does not block React.
+  useEffect(() => {
+    const worker = new Worker(
+      new URL('../../tools/task-classifier/semantic.worker.ts', import.meta.url),
+      { type: 'module' },
+    );
+    semanticWorkerRef.current = worker;
+
+    worker.onmessage = (event: MessageEvent<SemanticWorkerResponse>) => {
+      const message = event.data;
+      if (message.type === 'progress') {
+        setModelStatus(message.progress);
+        return;
+      }
+      if (message.type === 'ready') {
+        setModelStatus({ phase: 'ready', progress: 100, message: 'النموذج جاهز' });
+        return;
+      }
+      if (message.type === 'result') {
+        setResult(message.result);
+        setWorking(false);
+        return;
+      }
+      if (message.type === 'error') {
+        const modelFailed = message.message.includes('SEMANTIC_MODEL_LOAD_FAILED');
+        if (modelFailed) {
+          setModelStatus({
+            phase: 'error',
+            progress: null,
+            message: 'تعذر تنزيل أو تهيئة النموذج. راجع اتصال الإنترنت ثم أعد المحاولة.',
+          });
+        } else {
+          setError('حصلت مشكلة أثناء التصنيف الدلالي. حاول تاني.');
+        }
+        setWorking(false);
+      }
+    };
+
+    worker.onerror = () => {
+      setModelStatus({
+        phase: 'error',
+        progress: null,
+        message: 'تعذر تشغيل محرك التصنيف في الخلفية. حدّث الصفحة وحاول تاني.',
+      });
+      setWorking(false);
+    };
+
+    worker.postMessage({ type: 'prepare' });
+
+    return () => {
+      worker.terminate();
+      semanticWorkerRef.current = null;
+    };
+  }, []);
+
+  // Read and parse the reference workbook in a separate worker so opening this
+  // page does not pause the interface while SheetJS processes the XLSX file.
   useEffect(() => {
     let cancelled = false;
+    const worker = new Worker(
+      new URL('../../tools/task-classifier/taxonomy.worker.ts', import.meta.url),
+      { type: 'module' },
+    );
+
+    worker.onmessage = (event: MessageEvent<TaxonomyParseResult>) => {
+      if (cancelled) return;
+      const parsed = event.data;
+      if (parsed.ok) {
+        setTaxonomy(parsed.records);
+        setTaxonomyError('');
+      } else {
+        setTaxonomyError(parsed.error);
+      }
+      setLoadingReference(false);
+      worker.terminate();
+    };
+
+    worker.onerror = () => {
+      if (cancelled) return;
+      setTaxonomyError('مش قادرين نقرأ ملف التصنيفات المدمج. راجع نسخة المرجع في التطبيق.');
+      setLoadingReference(false);
+      worker.terminate();
+    };
 
     const loadReference = async () => {
-      setLoadingReference(true);
       try {
         const response = await fetch(taxonomyWorkbookUrl);
         if (!response.ok) throw new Error('Reference workbook could not be fetched');
-
         const bytes = await response.arrayBuffer();
-        const file = new File([bytes], 'التصنيفات.xlsx', {
-          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        });
-        const parsed = parseTaxonomySheets(await readSheets(file));
-        if (!parsed.ok) throw new Error(parsed.error);
-
-        if (!cancelled) {
-          setTaxonomy(parsed.records);
-          setTaxonomyError('');
-        }
+        if (!cancelled) worker.postMessage(bytes, [bytes]);
       } catch {
         if (!cancelled) {
           setTaxonomyError('مش قادرين نقرأ ملف التصنيفات المدمج. راجع نسخة المرجع في التطبيق.');
+          setLoadingReference(false);
+          worker.terminate();
         }
-      } finally {
-        if (!cancelled) setLoadingReference(false);
       }
     };
 
     void loadReference();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      worker.terminate();
+    };
   }, []);
 
-  const classify = async () => {
+  const retryModel = () => {
+    if (!semanticWorkerRef.current) return;
+    setModelStatus(INITIAL_MODEL_PROGRESS);
+    setError('');
+    semanticWorkerRef.current.postMessage({ type: 'prepare' });
+  };
+
+  const classify = () => {
     setError('');
     setResult(null);
 
@@ -70,19 +193,21 @@ export default function TextTaskClassifier() {
       setError(taxonomyError || 'ملف التصنيفات لسه مش جاهز.');
       return;
     }
+    if (modelStatus.phase !== 'ready') {
+      setError('استنى لحد ما نموذج الفهم الدلالي يجهز.');
+      return;
+    }
+    if (!semanticWorkerRef.current) {
+      setError('محرك التصنيف مش شغال. حدّث الصفحة وحاول تاني.');
+      return;
+    }
 
     setWorking(true);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    try {
-      setResult(await classifyTasksSemantically(taskNames, taxonomy));
-    } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : String(cause);
-      setError(reason.includes('SEMANTIC_MODEL_LOAD_FAILED')
-        ? 'تنزيل نموذج الفهم الدلالي لم يكتمل. اتأكد من اتصال الإنترنت في أول تشغيل؛ أسماء المهام نفسها لا يتم رفعها لأي API.'
-        : 'حصلت مشكلة أثناء التصنيف الدلالي. راجع النص وحاول تاني.');
-    } finally {
-      setWorking(false);
-    }
+    semanticWorkerRef.current.postMessage({
+      type: 'classify',
+      taskNames,
+      taxonomy,
+    });
   };
 
   const download = async () => {
@@ -103,6 +228,11 @@ export default function TextTaskClassifier() {
     }
   };
 
+  const canClassify = !working &&
+    !loadingReference &&
+    Boolean(taxonomy?.length) &&
+    modelStatus.phase === 'ready';
+
   return (
     <div className="w-text-classifier" dir="rtl">
       <div className="w-text-reference" role="status" aria-live="polite">
@@ -112,6 +242,21 @@ export default function TextTaskClassifier() {
           : taxonomy
             ? 'ملف التصنيفات جاهز · ' + taxonomy.length.toLocaleString('ar-EG') + ' مرجع'
             : taxonomyError}
+      </div>
+
+      <div className="w-text-model-status" role="status" aria-live="polite">
+        <div className="w-text-model-line">
+          <span className={'w-text-dot' + (modelStatus.phase === 'ready' ? ' ready' : modelStatus.phase === 'error' ? ' error' : '')} />
+          <span>{modelStatusText(modelStatus)}</span>
+          {modelStatus.phase === 'error' && (
+            <button type="button" className="w-text-retry" onClick={retryModel}>إعادة المحاولة</button>
+          )}
+        </div>
+        {modelStatus.phase === 'downloading' && modelStatus.progress != null && (
+          <div className="w-text-progress" aria-label="تقدم تنزيل النموذج">
+            <span style={{ width: Math.max(0, Math.min(100, modelStatus.progress)) + '%' }} />
+          </div>
+        )}
       </div>
 
       <label className="w-text-label" htmlFor="task-names-input">أسماء المهام</label>
@@ -139,9 +284,9 @@ export default function TextTaskClassifier() {
           type="button"
           className="w-cta"
           onClick={classify}
-          disabled={working || loadingReference || !taxonomy}
+          disabled={!canClassify}
         >
-          {working ? 'بنصنف المهام…' : 'تصنيف المهام'}
+          {working ? 'بنصنف المهام…' : modelStatus.phase !== 'ready' ? 'بنجهز محرك التصنيف…' : 'تصنيف المهام'}
           <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></b>
         </button>
 
