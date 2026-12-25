@@ -146,13 +146,17 @@ for (const group of SYNONYM_GROUPS) {
 
 function lightStem(token: string): string {
   let value = token;
-  if (value.startsWith('وال') && value.length > 5) value = value.slice(3);
+
+  // Strip attached conjunctions/prepositions together with the definite article:
+  // والـ، بالـ، كالـ، فالـ، وللـ، فللـ، للـ. This is common in Arabic task titles.
+  if (/^(وال|بال|كال|فال|ولل|فلل)/.test(value) && value.length > 6) value = value.slice(3);
+  else if (value.startsWith('لل') && value.length > 5) value = value.slice(2);
   else if (value.startsWith('ال') && value.length > 4) value = value.slice(2);
   else if (/^[وفبكل]/.test(value) && value.length > 4) value = value.slice(1);
 
   if (value.length > 5 && (value.endsWith('ات') || value.endsWith('ون') || value.endsWith('ين'))) {
     value = value.slice(0, -2);
-  } else if (value.length > 5 && value.endsWith('ها')) {
+  } else if (value.length > 5 && (value.endsWith('ها') || value.endsWith('هم') || value.endsWith('هن'))) {
     value = value.slice(0, -2);
   } else if (value.length > 4 && value.endsWith('ه')) {
     value = value.slice(0, -1);
