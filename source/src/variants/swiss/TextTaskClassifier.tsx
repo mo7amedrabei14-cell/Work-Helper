@@ -18,6 +18,10 @@ type ModelProgress = {
   message?: string;
 };
 
+type TaxonomyWorkerResponse =
+  | { type: 'status'; stage: 'reading' | 'converting'; sheet?: string; index?: number; total?: number }
+  | { type: 'result'; result: TaxonomyParseResult };
+
 type SemanticWorkerResponse =
   | { type: 'progress'; progress: ModelProgress }
   | { type: 'ready' }
@@ -56,6 +60,7 @@ export default function TextTaskClassifier() {
   const [taxonomy, setTaxonomy] = useState<TaxonomyRecord[] | null>(null);
   const [taxonomyError, setTaxonomyError] = useState('');
   const [loadingReference, setLoadingReference] = useState(true);
+  const [referenceStatus, setReferenceStatus] = useState('بنحمّل ملف التصنيفات المرجعي…');
   const [modelStatus, setModelStatus] = useState<ModelProgress>(INITIAL_MODEL_PROGRESS);
   const [working, setWorking] = useState(false);
   const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'embedding'; done: number; total: number } | null>(null);
@@ -132,46 +137,73 @@ export default function TextTaskClassifier() {
     };
   }, []);
 
-  // Read and parse the reference workbook in a separate worker so opening this
-  // page does not pause the interface while SheetJS processes the XLSX file.
+  // Read and parse the reference workbook in a worker with visible stages
+  // and a timeout, so a stalled request never leaves an endless loading label.
   useEffect(() => {
     let cancelled = false;
+    let finished = false;
+    const controller = new AbortController();
     const worker = new Worker(
       new URL('../../tools/task-classifier/taxonomy.worker.ts', import.meta.url),
       { type: 'module' },
     );
 
-    worker.onmessage = (event: MessageEvent<TaxonomyParseResult>) => {
-      if (cancelled) return;
-      const parsed = event.data;
-      if (parsed.ok) {
-        setTaxonomy(parsed.records);
+    const fail = (message: string) => {
+      if (cancelled || finished) return;
+      finished = true;
+      window.clearTimeout(timeout);
+      controller.abort();
+      setTaxonomyError(message);
+      setLoadingReference(false);
+      worker.terminate();
+    };
+
+    const timeout = window.setTimeout(() => {
+      fail('تحميل أو قراءة ملف التصنيفات استغرق وقتًا أطول من الطبيعي. حدّث الصفحة؛ لو تكررت المشكلة راجع اتصالك وملف المرجع المنشور.');
+    }, 20000);
+
+    worker.onmessage = (event: MessageEvent<TaxonomyWorkerResponse>) => {
+      if (cancelled || finished) return;
+      const message = event.data;
+
+      if (message.type === 'status') {
+        setReferenceStatus(message.stage === 'reading'
+          ? 'تم تحميل الملف · جارٍ فتح ملف Excel…'
+          : 'جارٍ قراءة ورقة ' + (message.sheet || '') + ' · ' + (message.index || 0) + ' / ' + (message.total || 0));
+        return;
+      }
+
+      finished = true;
+      window.clearTimeout(timeout);
+      if (message.result.ok) {
+        setTaxonomy(message.result.records);
         setTaxonomyError('');
+        setReferenceStatus('ملف التصنيفات جاهز');
       } else {
-        setTaxonomyError(parsed.error);
+        setTaxonomyError(message.result.error);
       }
       setLoadingReference(false);
       worker.terminate();
     };
 
     worker.onerror = () => {
-      if (cancelled) return;
-      setTaxonomyError('مش قادرين نقرأ ملف التصنيفات المدمج. راجع نسخة المرجع في التطبيق.');
-      setLoadingReference(false);
-      worker.terminate();
+      fail('تعذر تشغيل قارئ ملف التصنيفات في الخلفية. حدّث الصفحة وحاول تاني.');
     };
 
     const loadReference = async () => {
       try {
-        const response = await fetch(taxonomyWorkbookUrl);
-        if (!response.ok) throw new Error('Reference workbook could not be fetched');
+        setReferenceStatus('بنحمّل ملف التصنيفات المرجعي…');
+        const response = await fetch(taxonomyWorkbookUrl, { signal: controller.signal });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
         const bytes = await response.arrayBuffer();
-        if (!cancelled) worker.postMessage(bytes, [bytes]);
-      } catch {
-        if (!cancelled) {
-          setTaxonomyError('مش قادرين نقرأ ملف التصنيفات المدمج. راجع نسخة المرجع في التطبيق.');
-          setLoadingReference(false);
-          worker.terminate();
+        if (bytes.byteLength < 100) throw new Error('الملف المستلم فارغ أو غير صالح');
+        if (!cancelled && !finished) {
+          setReferenceStatus('تم تحميل ' + formatBytes(bytes.byteLength) + ' · جارٍ تحليل الملف…');
+          worker.postMessage({ type: 'parse', bytes }, [bytes]);
+        }
+      } catch (error) {
+        if (!cancelled && !finished) {
+          fail('تعذر تحميل ملف التصنيفات المرجعي: ' + (error instanceof Error ? error.message : String(error)));
         }
       }
     };
@@ -179,6 +211,8 @@ export default function TextTaskClassifier() {
     void loadReference();
     return () => {
       cancelled = true;
+      window.clearTimeout(timeout);
+      controller.abort();
       worker.terminate();
     };
   }, []);
@@ -255,7 +289,7 @@ export default function TextTaskClassifier() {
       <div className="w-text-reference" role="status" aria-live="polite">
         <span className={'w-text-dot' + (taxonomy ? ' ready' : '')} />
         {loadingReference
-          ? 'بنجهز ملف التصنيفات المرجعي…'
+          ? referenceStatus
           : taxonomy
             ? 'ملف التصنيفات جاهز · ' + taxonomy.length.toLocaleString('ar-EG') + ' مرجع'
             : taxonomyError}
