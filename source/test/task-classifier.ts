@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as XLSX from 'xlsx';
 import { classifyTasks, parseTaxonomySheets, toClassificationMatrix } from '../src/tools/task-classifier/classify';
 import { classifyTasksWithEmbeddings } from '../src/tools/task-classifier/semantic';
 
@@ -249,4 +251,45 @@ assert.equal(
   'a decisive high semantic score must not be vetoed by zero word overlap',
 );
 console.log('Semantic paraphrase recall checks passed.');
+
+// Audit the real embedded workbook: distinguish physical source rows from
+// the unique, usable taxonomy records that the parser actually extracts.
+const taxonomyPath = 'src/tools/task-classifier/التصنيفات.xlsx';
+const taxonomyWorkbook = XLSX.read(readFileSync(taxonomyPath), {
+  type: 'buffer',
+  cellDates: false,
+  cellNF: false,
+  cellText: false,
+});
+const actualSheets = taxonomyWorkbook.SheetNames.map((name) => {
+  const worksheet = taxonomyWorkbook.Sheets[name];
+  const rows = worksheet
+    ? XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+        header: 1,
+        raw: true,
+        defval: null,
+        blankrows: false,
+      })
+    : [];
+  return { name, rows };
+});
+const physicalRows = actualSheets.map((sheet) => ({
+  name: sheet.name,
+  parsedRows: sheet.rows.length,
+  nonEmptyRows: sheet.rows.filter((row) =>
+    row.some((cell) => cell != null && String(cell).trim() !== ''),
+  ).length,
+  extractedReferences: (() => {
+    const result = parseTaxonomySheets([sheet]);
+    return result.ok ? result.records.length : 0;
+  })(),
+}));
+const realTaxonomy = parseTaxonomySheets(actualSheets);
+if (!realTaxonomy.ok) throw new Error(realTaxonomy.error);
+console.log('REAL_TAXONOMY_AUDIT ' + JSON.stringify({
+  sheets: physicalRows,
+  extractedUniqueReferencesAcrossWorkbook: realTaxonomy.records.length,
+  sumOfPerSheetReferences: physicalRows.reduce((sum, sheet) => sum + sheet.extractedReferences, 0),
+}));
+
 
