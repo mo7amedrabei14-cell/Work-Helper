@@ -20,8 +20,8 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
 
   const preview = result.rows.slice(0, PREVIEW_ROWS);
   const notes: string[] = [];
-  if (result.rows.length > PREVIEW_ROWS) notes.push('أول ' + PREVIEW_ROWS + ' صف من ' + result.rows.length);
-  if (result.skipped > 0) notes.push(result.skipped + ' خدمة بدون عدد اتشالت');
+  if (result.rows.length > PREVIEW_ROWS) notes.push(`أول ${PREVIEW_ROWS} صف من ${result.rows.length}`);
+  if (result.skipped > 0) notes.push(`${result.skipped} خدمة بدون عدد اتشالت`);
 
   useLayoutEffect(() => {
     if (reduced()) return;
@@ -37,8 +37,14 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
         .fromTo('.w-row', { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.42, stagger: 0.02 }, '-=1.15')
         .from('.w-res-foot > *', { opacity: 0, y: 10, duration: 0.6, stagger: 0.07 }, '-=0.45');
 
+      // the figures land visibly: they rise out of the tile, flash red on arrival, then breathe.
+      // One timeline, so nothing overwrites the opacity of the landing.
       gsap.timeline({ delay: 0.25 })
-        .fromTo('.w-tile-v', { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.95, stagger: 0.14, ease: 'expo.out' })
+        .fromTo(
+          '.w-tile-v',
+          { yPercent: 60, opacity: 0 },
+          { yPercent: 0, opacity: 1, duration: 0.95, stagger: 0.14, ease: 'expo.out' }
+        )
         .to('.w-tile-v', { color: '#E1251B', duration: 0.24, yoyo: true, repeat: 1, stagger: 0.14, ease: 'power2.inOut' }, '+=0.15')
         .to('.w-tile-v', {
           opacity: 0.8,
@@ -62,7 +68,7 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
         sheetName: 'المعالجة',
         columns: OUTPUT_COLUMNS,
         matrix: toMatrix(result),
-        fileName: 'معالجة_' + base + '.xlsx',
+        fileName: `معالجة_${base}.xlsx`,
       });
     } catch {
       setError('الملف مش اتعمل. جرّب تاني.');
@@ -86,7 +92,9 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
     <div className="w-res" ref={root}>
       <div className="w-panel">
         <div className="w-res-head">
-          <div><h1 className="w-h2">الجدول جاهز</h1></div>
+          <div>
+            <h1 className="w-h2">الجدول جاهز</h1>
+          </div>
           <span className="w-file">{fileName}</span>
         </div>
 
@@ -116,7 +124,13 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
               <col style={{ width: 112 }} />
             </colgroup>
             <thead>
-              <tr><th>كود الغرفة</th><th>نوع الخدمة</th><th>عدد المستفيدين</th><th>اسم المهمة</th><th>تاريخ المهمة</th></tr>
+              <tr>
+                <th>كود الغرفة</th>
+                <th>نوع الخدمة</th>
+                <th>عدد المستفيدين</th>
+                <th>اسم المهمة</th>
+                <th>تاريخ المهمة</th>
+              </tr>
             </thead>
             <tbody>
               {preview.map((row, index) => (
@@ -135,7 +149,7 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
         <div className="w-res-foot">
           <div className="w-actions">
             <button type="button" className="w-cta" onClick={download} disabled={busy}>
-              {busy ? 'بيتحمّل…' : 'تحميل الملف'}
+              {busy ? 'بيتحمّل…' : 'نزّل الملف'}
               <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
             </button>
             <button type="button" className="w-ghost w-ghost-copy" onClick={copy}>{copied ? 'تم النسخ' : 'نسخ الجدول'}</button>
