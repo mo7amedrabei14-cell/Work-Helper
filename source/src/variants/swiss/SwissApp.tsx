@@ -90,15 +90,18 @@ export default function SwissApp() {
     if (sheet.phase !== 'ready' && view === 'result') setView('upload');
   }, [sheet.phase, view]);
   useEffect(() => {
-    // Embedded tools are mounted only after the intro. Run their entrance
-    // animation when the workspace becomes visible, not while it is covered.
+    // Each tool has its own motion. The classifier is intentionally calm:
+    // no seismograph, shaking stage, or earthquake-specific effects.
     if (!entered || section === 'mission-sheet' || reduced()) return;
     const root = stage.current;
     if (!root) return;
+    const isEarthquakePage = section === 'global-earthquakes' || section === 'egypt-earthquakes';
+
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       const now = Date.now();
-      if (now - quakeAt.current > 3000) {
+
+      if (isEarthquakePage && now - quakeAt.current > 3000) {
         quakeAt.current = now;
         const q = gsap.timeline();
         q.set('.w-quake', { opacity: 1 })
@@ -121,10 +124,10 @@ export default function SwissApp() {
           .to('.w-quake', { opacity: 0, duration: 0.32, ease: 'power1.in' }, '+=0.28');
       }
 
-      tl.fromTo('.w-embedpage .w-pill', { y: 10 }, { y: 0, duration: 0.5 })
-        .fromTo('.w-embedpage .w-line > span', { yPercent: 118 }, { yPercent: 0, duration: 1, stagger: 0.09, ease: 'expo.out' }, '-=0.3')
-        .fromTo('.w-embedpage .w-sub', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.65 }, '-=0.75')
-        .fromTo('.w-embedpage .w-embed', { opacity: 0, y: 40, scale: 0.97, filter: 'blur(10px)' }, { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.05, ease: 'expo.out' }, '-=0.7');
+      const pageSelector = section === 'text-classifier' ? '.w-text-classifier-page' : '.w-embedpage';
+      tl.fromTo(pageSelector + ' .w-line > span', { yPercent: 118 }, { yPercent: 0, duration: 0.9, stagger: 0.08, ease: 'expo.out' })
+        .fromTo(pageSelector + ' .w-sub', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.55 }, '-=0.55')
+        .fromTo(pageSelector + ' .w-embed', { opacity: 0, y: 24, scale: 0.985 }, { opacity: 1, y: 0, scale: 1, duration: 0.75, ease: 'power3.out' }, '-=0.4');
     }, root);
     return () => ctx.revert();
   }, [section, entered]);
@@ -203,7 +206,7 @@ export default function SwissApp() {
 
       <main className="w-stage" ref={stage}>
         {section !== 'mission-sheet' ? (
-          <div className="w-upload w-embedpage">
+          <div className={"w-upload w-embedpage" + (section === "text-classifier" ? " w-text-classifier-page" : "")}>
             <div className="w-hero">
               <h1 className="w-h1">
                 <span className="w-line"><span>{EMBED_HERO[section].line1}</span></span>
@@ -220,23 +223,25 @@ export default function SwissApp() {
             </div>
           </div>
         ) : view === 'result' && sheet.data ? (
-          <Result data={sheet.data} onReset={sheet.reset} sheet={sheet} />
+          <Result data={sheet.data} onReset={sheet.reset} />
         ) : (
           <Upload sheet={sheet} />
         )}
-        <span className="w-quake" aria-hidden="true">
-          <span className="w-seismo">
-            <span className="w-seismo-head">
-              <i />
-              <em>SEISMIC EVENT</em>
+        {(section === 'global-earthquakes' || section === 'egypt-earthquakes') && (
+          <span className="w-quake" aria-hidden="true">
+            <span className="w-seismo">
+              <span className="w-seismo-head">
+                <i />
+                <em>SEISMIC EVENT</em>
+              </span>
+              <svg className="w-seismo-svg" viewBox="0 0 1000 140" preserveAspectRatio="none">
+                <line className="w-seismo-base" x1="0" y1="70" x2="1000" y2="70" />
+                <path className="w-seismo-trace" d={TRACE_PATH} pathLength={1} />
+                <line className="w-seismo-needle" x1="0" y1="8" x2="0" y2="132" />
+              </svg>
             </span>
-            <svg className="w-seismo-svg" viewBox="0 0 1000 140" preserveAspectRatio="none">
-              <line className="w-seismo-base" x1="0" y1="70" x2="1000" y2="70" />
-              <path className="w-seismo-trace" d={TRACE_PATH} pathLength={1} />
-              <line className="w-seismo-needle" x1="0" y1="8" x2="0" y2="132" />
-            </svg>
           </span>
-        </span>
+        )}
         {/* The wipe travels a full stage height, so it sits inside a clipping
             layer: without it the translate extends the stage's scroll box and
             a scrollbar appears mid-transition, narrowing the page. */}
