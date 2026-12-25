@@ -658,7 +658,6 @@ export async function classifyTasksSemantically(
     }
 
     const uniqueReferences = Array.from(referenceEntries.entries());
-    const referenceKeys = uniqueReferences.map(([key]) => key);
     const referenceRecords = uniqueReferences.map(([, record]) => record);
     const referenceTexts = referenceRecords.map(passageFor);
 
