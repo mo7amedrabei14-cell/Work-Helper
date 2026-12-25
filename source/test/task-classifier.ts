@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as XLSX from 'xlsx';
 import { classifyTasks, parseTaxonomySheets, toClassificationMatrix } from '../src/tools/task-classifier/classify';
 import { classifyTasksWithEmbeddings } from '../src/tools/task-classifier/semantic';
+import { normalizeAr } from '../src/lib/normalize';
 
 const reference = [
   ['تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع', 'نوع الحدث'],
@@ -286,10 +287,53 @@ const physicalRows = actualSheets.map((sheet) => ({
 }));
 const realTaxonomy = parseTaxonomySheets(actualSheets);
 if (!realTaxonomy.ok) throw new Error(realTaxonomy.error);
+const realSheet = actualSheets[0];
+const realHeaderIndex = realSheet.rows.findIndex((row, index) =>
+  index < 30 && [
+    'تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع',
+  ].every((header) => row.some((cell) => normalizeAr(cell).includes(normalizeAr(header)))),
+);
+const realHeader = realSheet.rows[realHeaderIndex] ?? [];
+const outputColumns = [
+  'تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع',
+].map((header) => realHeader.findIndex((cell) => normalizeAr(cell) === normalizeAr(header)));
+const phraseColumn = Math.min(...outputColumns) - 1;
+const rawReferenceRows = realSheet.rows.slice(realHeaderIndex + 1).filter((row) => {
+  const phrase = phraseColumn >= 0 ? row[phraseColumn] : null;
+  const outputs = outputColumns.map((column) => row[column]);
+  return Boolean(String(phrase ?? '').trim()) ||
+    outputs.some((value) => String(value ?? '').trim() !== '');
+});
+const distinctFullRows = new Set(rawReferenceRows.map((row) => [
+  phraseColumn >= 0 ? normalizeAr(row[phraseColumn]) : '',
+  ...outputColumns.map((column) => normalizeAr(row[column])),
+].join('\u001f')));
+const distinctPhrases = new Set(rawReferenceRows
+  .map((row) => phraseColumn >= 0 ? normalizeAr(row[phraseColumn]) : '')
+  .filter(Boolean));
+const rowsWithPhrase = rawReferenceRows.filter((row) =>
+  phraseColumn >= 0 && String(row[phraseColumn] ?? '').trim() !== '',
+).length;
+const rowsWithoutPhrase = rawReferenceRows.length - rowsWithPhrase;
+const outputRowsWithoutAllFive = rawReferenceRows.filter((row) =>
+  outputColumns.some((column) => String(row[column] ?? '').trim() !== '') &&
+  !outputColumns.every((column) => String(row[column] ?? '').trim() !== ''),
+).length;
+
 console.log('REAL_TAXONOMY_AUDIT ' + JSON.stringify({
-  sheets: physicalRows,
-  extractedUniqueReferencesAcrossWorkbook: realTaxonomy.records.length,
-  sumOfPerSheetReferences: physicalRows.reduce((sum, sheet) => sum + sheet.extractedReferences, 0),
+  sheet: realSheet.name,
+  headerRow1Based: realHeaderIndex + 1,
+  phraseColumnIndex0Based: phraseColumn,
+  outputColumnIndices0Based: outputColumns,
+  physicalRows: realSheet.rows.length,
+  rawRowsContainingPhraseOrOutput: rawReferenceRows.length,
+  rowsWithPhrase: rowsWithPhrase,
+  rowsWithoutPhrase: rowsWithoutPhrase,
+  distinctLookupPhrases: distinctPhrases.size,
+  exactUniqueRowsAfterSameNormalization: distinctFullRows.size,
+  duplicateRowsCollapsedByParser: rawReferenceRows.length - distinctFullRows.size,
+  outputRowsWithMissingFields: outputRowsWithoutAllFive,
+  extractedUniqueReferences: realTaxonomy.records.length,
 }));
 
 
