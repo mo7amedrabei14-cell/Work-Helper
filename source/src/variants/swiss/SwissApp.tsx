@@ -208,7 +208,7 @@ export default function SwissApp() {
             </div>
           </div>
         ) : view === 'result' && sheet.data ? (
-          <Result data={sheet.data} onReset={sheet.reset} />
+          <Result data={sheet.data} onReset={sheet.reset} sheet={sheet} />
         ) : (
           <Upload sheet={sheet} />
         )}
