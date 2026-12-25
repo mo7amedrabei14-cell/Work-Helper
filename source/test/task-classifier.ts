@@ -184,23 +184,23 @@ assert.equal(directWins.rows[0].score, 1, 'a unique exact V phrase hit is the to
 // Two equally specific direct phrases with different taxonomy outputs are not
 // silently treated as the same classification.
 const directTie = classifyTasksWithEmbeddings(
-  ['مهمة دعم نفسي وتعليمي للأطفال'],
+  ['مهمة دعم نفسي وعلاج طبي للأطفال'],
   [
     {
       matchPhrase: 'دعم نفسي',
-      activityClassification: 'الصحة',
+      activityClassification: 'الصحة النفسية',
       activityType: 'دعم نفسي',
-      activityDetails: 'جلسات دعم نفسي',
+      activityDetails: 'جلسات دعم نفسي للأطفال',
       type: 'خدمات صحية',
       typeName: 'دعم نفسي',
     },
     {
-      matchPhrase: 'دعم تعليمي',
-      activityClassification: 'التعليم',
-      activityType: 'دعم تعليمي',
-      activityDetails: 'جلسات دعم تعليمي',
-      type: 'خدمات تعليمية',
-      typeName: 'دعم تعليمي',
+      matchPhrase: 'علاج طبي',
+      activityClassification: 'الصحة الجسدية',
+      activityType: 'علاج طبي',
+      activityDetails: 'جلسات علاج طبي للأطفال',
+      type: 'خدمات صحية',
+      typeName: 'علاج طبي',
     },
   ],
   [[1, 0, 0], [0, 1, 0]],
@@ -209,5 +209,5 @@ const directTie = classifyTasksWithEmbeddings(
 assert.equal(directTie.rows[0].status, 'review');
 const directTieMatrix = toClassificationMatrix(directTie);
 assert.equal(directTieMatrix[1][0], '');
-assert.equal(directTieMatrix[1][6], 'مهمة دعم نفسي وتعليمي للأطفال');
+assert.equal(directTieMatrix[1][6], 'مهمة دعم نفسي وعلاج طبي للأطفال');
 console.log('Direct phrase priority checks passed.');
