@@ -7,9 +7,11 @@ import Result from './Result';
 import Intro from './Intro';
 import EgyptEarthquakesTool from '../../tools/egypt-earthquakes/EgyptEarthquakesTool';
 import GlobalEarthquakesTool from '../../tools/global-earthquakes/GlobalEarthquakesTool';
+import TextTaskClassifier from './TextTaskClassifier';
 
 const NAV: { id: string; title: string }[] = [
   { id: 'mission-sheet', title: 'تحويل الشيت' },
+  { id: 'text-classifier', title: 'تصنيف نصي' },
   { id: 'global-earthquakes', title: 'الزلازل العالمية' },
   { id: 'egypt-earthquakes', title: 'زلازل مصر' },
 ];
@@ -31,6 +33,12 @@ const TRACE: [number, number][] = Array.from({ length: 260 }, (_, i) => {
 const TRACE_PATH = `M${TRACE.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L')}`;
 
 const EMBED_HERO: Record<string, { pill: string; line1: string; line2: string; sub: string }> = {
+  'text-classifier': {
+    pill: 'تصنيف المهام',
+    line1: 'الصق أسماء المهام.',
+    line2: 'وخد شيت التصنيف جاهز.',
+    sub: 'كل مهمة في سطر مستقل؛ هنقارنها بمرجع التصنيفات ونحافظ على ترتيبها.',
+  },
   'global-earthquakes': {
     pill: 'الزلازل العالمية',
     line1: 'ارفع بيانات الزلازل.',
@@ -204,7 +212,11 @@ export default function SwissApp() {
               <p className="w-sub">{EMBED_HERO[section].sub}</p>
             </div>
             <div className="w-embed">
-              {section === 'egypt-earthquakes' ? <EgyptEarthquakesTool /> : <GlobalEarthquakesTool />}
+              {section === 'text-classifier'
+                ? <TextTaskClassifier />
+                : section === 'egypt-earthquakes'
+                  ? <EgyptEarthquakesTool />
+                  : <GlobalEarthquakesTool />}
             </div>
           </div>
         ) : view === 'result' && sheet.data ? (
