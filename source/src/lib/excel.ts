@@ -47,6 +47,8 @@ export interface WriteOptions {
   fileName: string;
   /** ExcelJS number formats keyed by 1-based column index. */
   numberFormats?: Record<number, string>;
+  /** 1-based worksheet row numbers to highlight for human review. */
+  highlightRows?: number[];
 }
 
 /** Builds the styled, right-to-left workbook. Split out so it can be tested. */
@@ -55,6 +57,7 @@ export async function buildWorkbook({
   columns,
   matrix,
   numberFormats,
+  highlightRows = [],
 }: Omit<WriteOptions, 'fileName'>) {
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
@@ -85,9 +88,17 @@ export async function buildWorkbook({
     for (const [column, format] of Object.entries(numberFormats ?? {})) {
       row.getCell(Number(column)).numFmt = format;
     }
-    row.eachCell((cell) => {
+    const highlightForReview = highlightRows.includes(i + 1);
+    row.eachCell({ includeEmpty: true }, (cell) => {
       cell.border = { bottom: { style: 'hair', color: { argb: 'FFEDEFEE' } } };
       cell.font = { size: 11, name: 'Calibri' };
+      if (highlightForReview) {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFFFF4CC' },
+        };
+      }
     });
   }
 
