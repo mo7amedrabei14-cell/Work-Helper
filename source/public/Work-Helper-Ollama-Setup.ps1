@@ -1,5 +1,10 @@
 $ErrorActionPreference = 'Stop'
 
+# Force the CPU AVX2 runtime to bypass CUDA initialization failures on this laptop.
+$cpuLibrary = 'cpu_avx2'
+[Environment]::SetEnvironmentVariable('OLLAMA_LLM_LIBRARY', $cpuLibrary, 'User')
+$env:OLLAMA_LLM_LIBRARY = $cpuLibrary
+
 $allowedOrigin = 'https://mo7amedrabei14-cell.github.io'
 $current = [Environment]::GetEnvironmentVariable('OLLAMA_ORIGINS', 'User')
 $origins = @()
@@ -17,6 +22,7 @@ $env:OLLAMA_ORIGINS = $originValue
 Write-Host ''
 Write-Host 'Work Helper - Local AI connection setup' -ForegroundColor Cyan
 Write-Host 'Allowed browser origin:' $allowedOrigin
+Write-Host 'Runtime: CPU AVX2 (CUDA bypassed)'
 Write-Host ''
 
 $appCandidates = @(
@@ -64,19 +70,19 @@ if (-not $ready) {
 }
 else {
     $hasModel = @($tags.models | Where-Object {
-        $_.name -eq 'qwen3.5:9b' -or $_.name -like 'qwen3.5:9b-*'
+        $_.name -eq 'qwen3.5:4b' -or $_.name -like 'qwen3.5:4b-*'
     }).Count -gt 0
 
     if ($hasModel) {
-        Write-Host 'Qwen3.5 9B is installed and ready.' -ForegroundColor Green
+        Write-Host 'Qwen3.5 4B is installed and ready.' -ForegroundColor Green
     }
     else {
-        Write-Warning 'Qwen3.5 9B is not installed. In Terminal run: ollama pull qwen3.5:9b'
+        Write-Warning 'Qwen3.5 4B is not installed. In Terminal run: ollama pull qwen3.5:4b'
     }
 }
 
 Write-Host ''
 Write-Host 'Setup finished. Return to Work Helper and refresh the page (Ctrl+F5).' -ForegroundColor Cyan
-Write-Host 'This script only allows the Work Helper website origin; it does not expose Ollama to your network.'
+Write-Host 'This script allows only the Work Helper website origin and forces CPU AVX2 to avoid CUDA errors. Ollama is not exposed to your network.'
 Write-Host ''
 Read-Host 'Press Enter to close'
