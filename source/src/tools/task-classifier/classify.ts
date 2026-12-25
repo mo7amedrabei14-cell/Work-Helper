@@ -89,6 +89,15 @@ function findHeaderMap(headers: unknown[]): HeaderMap | null {
     }
   }
 
+  // Formula-compatible fallback: when the five output columns are contiguous
+  // (W:AA), the search phrase is the cell immediately before them (V), even
+  // when that header is blank or uses an unrecognized label.
+  if (matchPhrase < 0) {
+    const columns = FIELDS.map((field) => fields[field]).sort((a, b) => a - b);
+    const contiguous = columns.every((column, index) => index === 0 || column === columns[index - 1] + 1);
+    if (contiguous && columns[0] > 0) matchPhrase = columns[0] - 1;
+  }
+
   return { fields, matchPhrase };
 }
 
