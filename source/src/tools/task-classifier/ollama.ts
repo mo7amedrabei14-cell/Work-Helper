@@ -181,7 +181,7 @@ export async function reasonAboutTaskBatch(
           temperature: 0,
           top_p: 0.8,
           num_ctx: 8192,
-          num_predict: Math.max(256, tasks.length * 18),
+          num_predict: Math.max(256, tasks.length * 30),
         },
       }),
     },
