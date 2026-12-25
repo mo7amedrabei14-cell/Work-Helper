@@ -65,7 +65,7 @@ const referenceVectorCache = new WeakMap<TaxonomyRecord[], Promise<number[][]>>(
 const semanticVectorCache = new Map<string, number[]>();
 
 export interface ClassificationWorkProgress {
-  stage: 'matching' | 'embedding';
+  stage: 'matching' | 'reference-index' | 'embedding';
   done: number;
   total: number;
 }
@@ -572,7 +572,7 @@ export async function classifyTasksSemantically(
     const referenceVectors = await encodeCached(
       referenceKeys,
       referenceTexts,
-      (done, total) => onProgress?.({ stage: 'embedding', done, total }),
+      (done, total) => onProgress?.({ stage: 'reference-index', done, total }),
     );
 
     // Bound peak memory for large pasted lists. We encode and classify a small
