@@ -56,3 +56,62 @@
   .w-classifier-empty { align-items: stretch; flex-direction: column; }
   .w-classifier-actions { align-items: stretch; flex-direction: column; }
 }
+
+
+/* Standalone paste-and-classify page. */
+.w-text-classifier { display: flex; flex-direction: column; gap: 11px; }
+.w-text-reference { display: flex; align-items: center; gap: 8px; color: var(--w-muted); font-size: 11.5px; min-height: 22px; }
+.w-text-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #B8B8B8; }
+.w-text-dot.ready { background: #279565; box-shadow: 0 0 0 4px rgba(39,149,101,.1); }
+.w-text-label { color: var(--w-ink); font-size: 13px; font-weight: 500; }
+.w-text-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: clamp(260px, 37vh, 430px);
+  resize: vertical;
+  border: 0;
+  outline: none;
+  border-radius: 23px;
+  padding: 18px 20px;
+  background: #F7F7F7;
+  box-shadow: inset 0 0 0 1px var(--w-line);
+  color: var(--w-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.95;
+  text-align: right;
+  white-space: pre-wrap;
+  transition: box-shadow .25s ease, background .25s ease;
+}
+.w-text-input:focus { background: #FFFFFF; box-shadow: inset 0 0 0 1.5px rgba(225,37,27,.55); }
+.w-text-input::placeholder { color: #9A9A9A; opacity: 1; }
+.w-text-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--w-dim); font-size: 10.5px; }
+.w-text-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.w-text-actions .w-cta { font-size: 13px; padding: 10px 13px 10px 17px; }
+.w-text-actions .w-cta b { width: 24px; height: 24px; }
+.w-text-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+}
+.w-text-summary span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  background: #F6F6F6;
+  color: var(--w-muted);
+  font-size: 10.5px;
+}
+.w-text-summary b { color: var(--w-ink); font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.w-text-error { color: #B3261E; font-size: 11.5px; line-height: 1.7; }
+.w-text-note { color: var(--w-dim); font-size: 10.5px; line-height: 1.6; }
+@media (max-width: 640px) {
+  .w-text-input { min-height: 46vh; padding: 14px; font-size: 12px; }
+  .w-text-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .w-text-actions { align-items: stretch; }
+  .w-text-actions .w-cta { flex: 1 1 auto; justify-content: center; }
+}
