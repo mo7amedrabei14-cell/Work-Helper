@@ -115,3 +115,102 @@
   .w-text-actions { align-items: stretch; }
   .w-text-actions .w-cta { flex: 1 1 auto; justify-content: center; }
 }
+
+
+/* The text classifier is a focused work surface, not an earthquake dashboard. */
+.w-text-classifier-page {
+  justify-content: flex-start;
+  gap: 10px;
+  padding-block: clamp(12px, 2vh, 22px);
+}
+.w-text-classifier-page .w-hero {
+  width: 100%;
+  max-width: 980px;
+  text-align: right;
+}
+.w-text-classifier-page .w-h1 {
+  margin-top: 4px;
+  font-size: clamp(27px, 3vw, 42px);
+}
+.w-text-classifier-page .w-sub {
+  margin: 7px 0 0;
+  max-width: 68ch;
+  font-size: 13px;
+}
+.w-text-classifier-page .w-embed {
+  width: 100%;
+  max-width: 980px;
+  margin-block-end: 18px;
+  padding: clamp(14px, 2vw, 22px);
+  border-radius: 28px;
+}
+.w-embed .w-text-classifier {
+  width: 100%;
+  gap: 12px;
+}
+.w-embed .w-text-reference {
+  width: 100%;
+  min-height: 26px;
+  padding-inline: 3px;
+}
+.w-embed .w-text-label {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.w-embed .w-text-input {
+  min-height: clamp(230px, 34vh, 390px);
+  max-height: 52vh;
+  padding: 16px 18px;
+  border-radius: 19px;
+  line-height: 1.85;
+  font-size: 13px;
+  resize: vertical;
+}
+.w-embed .w-text-meta {
+  align-items: center;
+  font-size: 10.5px;
+  padding-inline: 2px;
+}
+.w-embed .w-text-actions {
+  justify-content: flex-start;
+  gap: 9px;
+}
+.w-embed .w-text-actions .w-cta {
+  min-height: 45px;
+  box-shadow: 0 12px 24px -16px rgba(10,10,10,.55);
+}
+.w-embed .w-text-actions .w-cta-secondary {
+  background: #FFFFFF;
+  color: var(--w-ink);
+  box-shadow: inset 0 0 0 1px var(--w-line), 0 8px 20px -16px rgba(10,10,10,.3);
+}
+.w-embed .w-text-actions .w-cta-secondary b {
+  background: var(--w-surface);
+  color: var(--w-ink);
+}
+.w-embed .w-text-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+.w-embed .w-text-summary span {
+  min-width: 0;
+  border-radius: 15px;
+  padding: 10px 12px;
+  background: var(--w-surface);
+}
+.w-embed .w-text-note { font-size: 10.5px; }
+@media (max-width: 900px) {
+  .w-text-classifier-page { padding-block: 12px 22px; }
+  .w-text-classifier-page .w-hero { text-align: right; }
+  .w-text-classifier-page .w-embed { margin-block-end: 22px; }
+  .w-embed .w-text-input { min-height: 38vh; max-height: 56vh; }
+  .w-embed .w-text-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .w-text-classifier-page .w-h1 { font-size: 26px; }
+  .w-embed .w-text-input { min-height: 42vh; padding: 13px; font-size: 12px; }
+  .w-embed .w-text-actions { align-items: stretch; flex-direction: column; }
+  .w-embed .w-text-actions .w-cta { width: 100%; justify-content: center; }
+}
