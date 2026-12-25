@@ -88,18 +88,19 @@ export async function buildWorkbook({
     for (const [column, format] of Object.entries(numberFormats ?? {})) {
       row.getCell(Number(column)).numFmt = format;
     }
-    const highlightForReview = highlightRows.includes(i + 1);
-    row.eachCell({ includeEmpty: true }, (cell) => {
+    row.eachCell((cell) => {
       cell.border = { bottom: { style: 'hair', color: { argb: 'FFEDEFEE' } } };
       cell.font = { size: 11, name: 'Calibri' };
-      if (highlightForReview) {
+    });
+    if (highlightRows.includes(i + 1)) {
+      row.eachCell({ includeEmpty: true }, (cell) => {
         cell.fill = {
           type: 'pattern',
           pattern: 'solid',
           fgColor: { argb: 'FFFFF4CC' },
         };
-      }
-    });
+      });
+    }
   }
 
   ws.autoFilter = {
