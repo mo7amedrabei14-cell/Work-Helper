@@ -4,6 +4,7 @@ import {
   subscribeSemanticModelProgress,
 } from './semantic';
 import type { TaxonomyRecord } from './classify';
+import { checkLocalReasoningModel } from './ollama';
 
 type WorkerRequest =
   | { type: 'prepare' }
@@ -12,6 +13,7 @@ type WorkerRequest =
 type WorkerResponse =
   | { type: 'progress'; progress: import('./semantic').SemanticModelProgress }
   | { type: 'ready' }
+  | { type: 'local-ai-status'; status: import('./ollama').LocalAiConnectionStatus }
   | { type: 'result'; result: import('./classify').ClassificationResult }
   | { type: 'work-progress'; progress: import('./semantic').ClassificationWorkProgress }
   | { type: 'error'; message: string };
@@ -30,6 +32,8 @@ workerScope.addEventListener('message', async (event) => {
   try {
     if (request.type === 'prepare') {
       await prepareSemanticModel();
+      const localAiStatus = await checkLocalReasoningModel();
+      workerScope.postMessage({ type: 'local-ai-status', status: localAiStatus });
       workerScope.postMessage({ type: 'ready' });
       return;
     }
