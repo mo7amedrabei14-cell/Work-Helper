@@ -12,7 +12,6 @@ export const CLASSIFICATION_COLUMNS = [
 ] as const;
 
 export interface TaxonomyRecord {
-  /** Search phrase copied from the reference task-name / keyword column (V). */
   matchPhrase: string;
   activityClassification: string;
   activityType: string;
@@ -89,9 +88,7 @@ function findHeaderMap(headers: unknown[]): HeaderMap | null {
     }
   }
 
-  // Formula-compatible fallback: when the five output columns are contiguous
-  // (W:AA), the search phrase is the cell immediately before them (V), even
-  // when that header is blank or uses an unrecognized label.
+  // Formula-compatible fallback: V is the search phrase immediately before W:AA.
   if (matchPhrase < 0) {
     const columns = FIELDS.map((field) => fields[field]).sort((a, b) => a - b);
     const contiguous = columns.every((column, index) => index === 0 || column === columns[index - 1] + 1);
@@ -101,11 +98,7 @@ function findHeaderMap(headers: unknown[]): HeaderMap | null {
   return { fields, matchPhrase };
 }
 
-/**
- * Reads all taxonomy sheets. The optional match phrase is the reference text
- * searched for inside each task name, equivalent to SEARCH(Reference!V:V, task).
- * W:AA (the five classification fields) are copied from that same row.
- */
+/** Read all taxonomy tabs, including short rule/alias tabs. */
 export function parseTaxonomySheets(sheets: SheetTable[]): TaxonomyParseResult {
   const expected = 'تصنيف النشاط، نوع النشاط، تفاصيل النشاط، النوع، اسم النوع';
   const records: TaxonomyRecord[] = [];
@@ -147,11 +140,7 @@ export function parseTaxonomySheets(sheets: SheetTable[]): TaxonomyParseResult {
   }
 
   if (records.length) return { ok: true, sheetName: usedSheets.join('، '), records };
-
-  return {
-    ok: false,
-    error: 'مش لاقي شيت مرجعي مكتمل. لازم يحتوي على الأعمدة الخمسة: ' + expected + '.',
-  };
+  return { ok: false, error: 'مش لاقي شيت مرجعي مكتمل. لازم يحتوي على الأعمدة الخمسة: ' + expected + '.' };
 }
 
 const STOP_WORDS = new Set([
@@ -160,27 +149,38 @@ const STOP_WORDS = new Set([
   'كان', 'كانت', 'يكون', 'تكون', 'حيث', 'خلال', 'بعد', 'قبل', 'ضمن', 'لدي',
   'بشأن', 'بهدف', 'بخصوص', 'بشكل', 'بما', 'عند', 'اثناء', 'نحو', 'حتى', 'بين',
   'او', 'كل', 'بعض', 'مهمه', 'المهمه', 'استماره', 'استمارات', 'نشاط', 'انشطه',
-  'عمليه', 'العمليه', 'تنفيذ', 'القيام', 'المتعلقه', 'الخاصه',
+  'عمليه', 'العمليه', 'تنفيذ', 'القيام', 'المتعلقه', 'الخاصه', 'تابع', 'تابعه',
+  'مشروع', 'فريق', 'مقر', 'مستشفي', 'مستشفى',
 ]);
 
-// Domain vocabulary bridges common wording differences in Egyptian operations.
+// Keep different operational intents separate. In particular, "دعم نفسي"
+// must not become equivalent to material aid or food distribution.
 const SYNONYM_GROUPS: { key: string; words: string[] }[] = [
-  { key: 'aid', words: ['مساعده', 'مساعدات', 'معونه', 'معونات', 'اغاثه', 'اغاثي', 'اعانه', 'دعم', 'مسانده', 'اسناد', 'اغاثات'] },
-  { key: 'deliver', words: ['توزيع', 'توزيعات', 'تسليم', 'تسليمات', 'صرف', 'ايصال', 'توصيل', 'تقديم', 'تسليمها'] },
-  { key: 'food', words: ['غذاء', 'غذائي', 'غذائيه', 'اطعمه', 'طعام', 'وجبه', 'وجبات', 'سله غذائيه', 'مواد غذائيه'] },
+  { key: 'aid', words: ['مساعده', 'مساعدات', 'معونه', 'معونات', 'اغاثه', 'اغاثي', 'اعانه', 'اغاثات'] },
+  { key: 'support', words: ['دعم', 'مسانده', 'اسناد', 'مساعده معنويه'] },
+  { key: 'deliver', words: ['توزيع', 'توزيعات', 'تسليم', 'تسليمات', 'صرف', 'ايصال', 'توصيل'] },
+  { key: 'provide', words: ['تقديم', 'توفير', 'تلبيه', 'تلبية'] },
+  { key: 'food', words: ['غذاء', 'غذائي', 'غذائيه', 'اطعمه', 'طعام', 'وجبه', 'وجبات', 'فاكهه', 'فواكه', 'ثمار', 'طبق', 'اطباق'] },
   { key: 'medical', words: ['طبي', 'طبيه', 'صحي', 'صحيه', 'صحه', 'علاج', 'علاجي', 'اسعاف', 'اسعافات', 'تمريض', 'كشف', 'فحص', 'فحوصات', 'عياده', 'قافله', 'قوافل'] },
-  { key: 'shelter', words: ['ايواء', 'مأوي', 'مأوى', 'مركز ايواء', 'استضافه', 'اقامه', 'اسكان', 'سكن'] },
+  { key: 'psychological', words: ['نفسي', 'نفسيه', 'نفسيا', 'الصحه النفسيه'] },
+  { key: 'shelter', words: ['ايواء', 'مأوي', 'مأوى', 'مركز ايواء', 'استضافه', 'اقامه', 'اسكان', 'سكن', 'مبيت'] },
   { key: 'evacuation', words: ['اخلاء', 'اجلاء', 'نقل', 'ترحيل', 'انقاذ', 'تحريك'] },
   { key: 'training', words: ['تدريب', 'تاهيل', 'تأهيل', 'دوره', 'دورات', 'ورشه', 'ورش', 'محاضره', 'تمرين', 'مناوره', 'محاكاه'] },
   { key: 'awareness', words: ['توعيه', 'تثقيف', 'توعوي', 'توعويه', 'ارشاد', 'تثقيفي'] },
-  { key: 'volunteer', words: ['متطوع', 'متطوعين', 'تطوع', 'متطوعه', 'فرق تطوع'] },
+  { key: 'education', words: ['تعليميه', 'تعليمي', 'تعليم', 'مهارات', 'حياتيه', 'حياتي'] },
+  { key: 'volunteer', words: ['متطوع', 'متطوعين', 'تطوع', 'متطوعه', 'متطوعون'] },
   { key: 'clothing', words: ['ملابس', 'كساء', 'ملبوسات', 'بطانيه', 'بطاطين', 'اغطيه', 'غطاء'] },
-  { key: 'water', words: ['مياه', 'ماء', 'مياه شرب', 'مياه صالحه', 'تنقيه'] },
-  { key: 'incident', words: ['حادث', 'حوادث', 'اصطدام', 'تصادم', 'مرور', 'سير', 'طرق', 'مركبات'] },
-  { key: 'logistics', words: ['لوجستي', 'لوجستيه', 'امداد', 'امدادات', 'تجهيز', 'اعداد', 'تحضير', 'مخازن', 'مخزون', 'توريد'] },
+  { key: 'water', words: ['مياه', 'ماء', 'مياه شرب', 'مياه صالحه', 'تنقيه', 'اصحاح'] },
+  { key: 'incident', words: ['حادث', 'حوادث', 'اصطدام', 'تصادم', 'مرور', 'سير', 'طرق', 'مركبات', 'حريق', 'حرائق'] },
+  { key: 'logistics', words: ['لوجستي', 'لوجستيه', 'امداد', 'امدادات', 'تجهيز', 'اعداد', 'تحضير', 'توريد', 'شاحنات', 'تحركات'] },
+  { key: 'warehouse', words: ['مخزن', 'مخازن', 'جرد', 'ترتيب', 'فرز', 'تعبئه', 'مستودع', 'مستودعات'] },
   { key: 'registration', words: ['تسجيل', 'حصر', 'استقبال', 'تسجيل بيانات', 'تحديث بيانات', 'رصد'] },
   { key: 'coordination', words: ['تنسيق', 'تنظيم', 'اداره', 'اداري', 'متابعه', 'اشراف'] },
-  { key: 'safety', words: ['سلامه', 'امن', 'امان', 'وقايه', 'حمايه', 'حمايه مدنيه'] },
+  { key: 'documentation', words: ['توثيق', 'اعلام', 'اعلامي', 'تغطية', 'تغطيه', 'تصوير', 'فيديو'] },
+  { key: 'safety', words: ['سلامه', 'امن', 'امان', 'وقايه', 'حمايه', 'تامين', 'تأمين', 'حراسه', 'حراسة'] },
+  { key: 'event', words: ['مباراه', 'مباراة', 'بطوله', 'بطولة', 'فعاليات', 'فعاليه', 'فعالية', 'مهرجان', 'حفل', 'سباق', 'مسابقه'] },
+  { key: 'sports', words: ['كره', 'كرة', 'سله', 'السله', 'يد', 'جودو', 'رياضي', 'رياضيه', 'رياضه'] },
+  { key: 'reception', words: ['استقبال', 'ترحيب', 'توديع', 'مغادره', 'وفود'] },
 ];
 
 const SYNONYM_MAP = new Map<string, string>();
@@ -190,7 +190,6 @@ for (const group of SYNONYM_GROUPS) {
 
 function lightStem(token: string): string {
   let value = token;
-
   if (/^(وال|بال|كال|فال|ولل|فلل)/.test(value) && value.length > 6) value = value.slice(3);
   else if (value.startsWith('لل') && value.length > 5) value = value.slice(2);
   else if (value.startsWith('ال') && value.length > 4) value = value.slice(2);
@@ -212,9 +211,20 @@ function signature(token: string): string {
   return SYNONYM_MAP.get(normalized) ?? SYNONYM_MAP.get(stemmed) ?? stemmed;
 }
 
+/** Strip form boilerplate and changing open-task counters before comparison. */
+function comparisonText(value: string): string {
+  let normalized = normalizeAr(value);
+  normalized = normalized.replace(/\s+(?:مفتوحه|مغلقه|عاديه)\s+اليوم\b.*$/u, '');
+  normalized = normalized.replace(/\s+\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\s*$/u, '');
+  normalized = normalized
+    .replace(/\bاستماره\b/g, ' ')
+    .replace(/\bمهمه\b/g, ' ');
+  return normalized.replace(/\s+/g, ' ').trim();
+}
+
 function tokenSet(value: string): Set<string> {
   const tokens = new Set<string>();
-  for (const word of normalizeAr(value).split(' ')) {
+  for (const word of comparisonText(value).split(' ')) {
     if (word.length < 2 || STOP_WORDS.has(word)) continue;
     const key = signature(word);
     if (key.length > 1 && !STOP_WORDS.has(key)) tokens.add(key);
@@ -223,7 +233,7 @@ function tokenSet(value: string): Set<string> {
 }
 
 function charGrams(value: string): Set<string> {
-  const compact = normalizeAr(value).replace(/\s+/g, '');
+  const compact = comparisonText(value).replace(/\s+/g, '');
   const grams = new Set<string>();
   if (compact.length < 3) {
     if (compact) grams.add(compact);
@@ -242,12 +252,14 @@ function diceSimilarity(left: Set<string>, right: Set<string>): number {
 
 interface IndexedRecord {
   record: TaxonomyRecord;
-  phraseTokens: Set<string>;
   fields: Record<TaxonomyField, Set<string>>;
+  phraseTokens: Set<string>;
   allTokens: Set<string>;
-  phraseGrams: Set<string>;
   fieldTokens: Set<string>;
+  phraseGrams: Set<string>;
   normalizedPhrase: string;
+  phraseWordCount: number;
+  classKey: string;
 }
 
 function indexRecord(record: TaxonomyRecord): IndexedRecord {
@@ -264,18 +276,27 @@ function indexRecord(record: TaxonomyRecord): IndexedRecord {
     }
   }
 
+  const normalizedPhrase = comparisonText(record.matchPhrase);
+  const classKey = FIELDS.map((field) => normalizeAr(record[field])).join('\u001f');
+
   return {
     record,
-    phraseTokens,
     fields,
+    phraseTokens,
     allTokens,
-    phraseGrams: charGrams(record.matchPhrase),
     fieldTokens,
-    normalizedPhrase: normalizeAr(record.matchPhrase),
+    phraseGrams: charGrams(normalizedPhrase),
+    normalizedPhrase,
+    phraseWordCount: normalizedPhrase ? normalizedPhrase.split(' ').filter(Boolean).length : 0,
+    classKey,
   };
 }
 
-function resultFor(record: TaxonomyRecord | null, score: number, status: ClassifiedTaskRow['status']): Omit<ClassifiedTaskRow, 'taskName'> {
+function resultFor(
+  record: TaxonomyRecord | null,
+  score: number,
+  status: ClassifiedTaskRow['status'],
+): Omit<ClassifiedTaskRow, 'taskName'> {
   return {
     matchPhrase: record?.matchPhrase ?? '',
     activityClassification: record?.activityClassification ?? '',
@@ -290,33 +311,135 @@ function resultFor(record: TaxonomyRecord | null, score: number, status: Classif
   };
 }
 
+function weightOf(token: string, idf: Map<string, number>): number {
+  return idf.get(token) ?? 1;
+}
+
+function totalWeight(tokens: Set<string>, idf: Map<string, number>): number {
+  let total = 0;
+  for (const token of tokens) total += weightOf(token, idf);
+  return total || 1;
+}
+
+function overlapWeight(left: Set<string>, right: Set<string>, idf: Map<string, number>): number {
+  let total = 0;
+  for (const token of left) if (right.has(token)) total += weightOf(token, idf);
+  return total;
+}
+
+interface RankedCandidate {
+  entry: IndexedRecord;
+  score: number;
+  phraseCoverage: number;
+  queryCoverage: number;
+  contextScore: number;
+  direct: boolean;
+  prefix: boolean;
+  overlapCount: number;
+}
+
+function rankCandidate(
+  entry: IndexedRecord,
+  queryCore: string,
+  queryTokens: Set<string>,
+  queryGrams: Set<string>,
+  idf: Map<string, number>,
+): RankedCandidate {
+  const phraseWeight = totalWeight(entry.phraseTokens, idf);
+  const queryWeight = totalWeight(queryTokens, idf);
+  const phraseOverlap = overlapWeight(entry.phraseTokens, queryTokens, idf);
+  const phraseCoverage = entry.phraseTokens.size ? phraseOverlap / phraseWeight : 0;
+  const queryCoverage = phraseOverlap / queryWeight;
+  const f1 = phraseCoverage + queryCoverage > 0
+    ? (2 * phraseCoverage * queryCoverage) / (phraseCoverage + queryCoverage)
+    : 0;
+  const charScore = diceSimilarity(queryGrams, entry.phraseGrams);
+
+  const fieldWeights: Record<TaxonomyField, number> = {
+    activityClassification: 0.72,
+    activityType: 1.12,
+    activityDetails: 1.22,
+    type: 0.92,
+    typeName: 1.08,
+  };
+
+  let contextScore = 0;
+  for (const field of FIELDS) {
+    const fieldOverlap = overlapWeight(entry.fields[field], queryTokens, idf);
+    const fieldScore = fieldOverlap / queryWeight;
+    contextScore = Math.max(contextScore, fieldScore * fieldWeights[field]);
+  }
+  contextScore = Math.min(1, contextScore);
+
+  const direct = Boolean(entry.normalizedPhrase && queryCore.includes(entry.normalizedPhrase));
+  const prefix = Boolean(entry.normalizedPhrase && queryCore.startsWith(entry.normalizedPhrase));
+  const hasPhrase = entry.phraseTokens.size > 0;
+
+  let score = hasPhrase
+    ? phraseCoverage * 0.39 +
+      queryCoverage * 0.19 +
+      f1 * 0.13 +
+      charScore * 0.10 +
+      contextScore * 0.19
+    : contextScore * 0.78 + charScore * 0.22;
+
+  if (direct) score += entry.phraseWordCount >= 2 ? 0.09 : 0.025;
+  if (prefix) score += entry.phraseWordCount >= 2 ? 0.06 : 0.035;
+
+  // A one-word generic rule such as "تأمين" must not outrank a more specific
+  // phrase unless the rest of the task supports that same classification.
+  if (entry.phraseWordCount <= 1 && queryTokens.size >= 3 && contextScore < 0.55) {
+    score -= 0.10;
+  }
+
+  return {
+    entry,
+    score: Math.max(0, Math.min(1, score)),
+    phraseCoverage,
+    queryCoverage,
+    contextScore,
+    direct,
+    prefix,
+    overlapCount: [...queryTokens].filter((token) =>
+      entry.phraseTokens.has(token) || entry.fieldTokens.has(token)
+    ).length,
+  };
+}
+
 /**
- * Reference-first local matching:
- * 1) Find reference phrases contained in the task name (SEARCH equivalent).
- * 2) Prefer the longest / most specific matching phrase.
- * 3) If none is contained, rank candidates by phrase-token coverage and Arabic
- *    fuzzy similarity; uncertain results remain blank rather than guessed.
+ * Ranks all plausible reference rows using weighted phrase coverage, query
+ * coverage, Arabic fuzzy similarity, action/context fields and exact phrase
+ * position. Equivalent reference rows are collapsed by their five output
+ * values, so duplicate examples do not create false ambiguity.
  */
 export function classifyTasks(taskNames: string[], taxonomy: TaxonomyRecord[]): ClassificationResult {
   const indexed = taxonomy.map(indexRecord);
-  const phraseInverted = new Map<string, number[]>();
-  const legacyInverted = new Map<string, number[]>();
+  const documentFrequency = new Map<string, number>();
 
+  for (const entry of indexed) {
+    for (const token of entry.allTokens) {
+      documentFrequency.set(token, (documentFrequency.get(token) ?? 0) + 1);
+    }
+  }
+
+  const idf = new Map<string, number>();
+  for (const [token, frequency] of documentFrequency) {
+    idf.set(token, Math.log(1 + (indexed.length + 0.5) / (frequency + 0.5)));
+  }
+
+  const inverted = new Map<string, number[]>();
   for (let i = 0; i < indexed.length; i++) {
-    const entry = indexed[i];
-    const index = entry.normalizedPhrase ? phraseInverted : legacyInverted;
-    const tokens = entry.normalizedPhrase ? entry.phraseTokens : entry.allTokens;
-
-    for (const token of tokens) {
-      const list = index.get(token) ?? [];
+    for (const token of indexed[i].allTokens) {
+      const list = inverted.get(token) ?? [];
       list.push(i);
-      index.set(token, list);
+      inverted.set(token, list);
     }
   }
 
   const uniqueResults = new Map<string, Omit<ClassifiedTaskRow, 'taskName'>>();
 
   for (const taskName of taskNames) {
+    const queryCore = comparisonText(taskName);
     const normalizedTask = normalizeAr(taskName);
     if (!normalizedTask || uniqueResults.has(normalizedTask)) continue;
 
@@ -328,88 +451,53 @@ export function classifyTasks(taskNames: string[], taxonomy: TaxonomyRecord[]): 
 
     const candidateIds = new Set<number>();
     for (const token of queryTokens) {
-      for (const id of phraseInverted.get(token) ?? []) candidateIds.add(id);
-      for (const id of legacyInverted.get(token) ?? []) candidateIds.add(id);
+      for (const id of inverted.get(token) ?? []) candidateIds.add(id);
     }
 
-    // The formula's SEARCH behavior: a reference phrase must occur inside the
-    // task title. When several phrases occur, the longest one is most specific.
-    const contained = Array.from(candidateIds)
-      .filter((id) => indexed[id].normalizedPhrase.length >= 3 && normalizedTask.includes(indexed[id].normalizedPhrase))
-      .sort((a, b) =>
-        indexed[b].normalizedPhrase.length - indexed[a].normalizedPhrase.length ||
-        indexed[b].phraseTokens.size - indexed[a].phraseTokens.size ||
-        a - b
-      );
-
-    if (contained.length) {
-      const best = indexed[contained[0]];
-      uniqueResults.set(normalizedTask, resultFor(best.record, 1, 'matched'));
+    if (!candidateIds.size) {
+      uniqueResults.set(normalizedTask, resultFor(null, 0, 'unmatched'));
       continue;
     }
 
     const queryGrams = charGrams(taskName);
-    const ranked = Array.from(candidateIds).map((id) => {
-      const entry = indexed[id];
-      let phraseOverlap = 0;
-      for (const token of queryTokens) {
-        if (entry.phraseTokens.has(token)) phraseOverlap++;
-      }
-
-      if (entry.phraseTokens.size) {
-        let fieldOverlap = 0;
-        for (const token of queryTokens) if (entry.fieldTokens.has(token)) fieldOverlap++;
-        const phraseCoverage = phraseOverlap / entry.phraseTokens.size;
-        const queryCoverage = phraseOverlap / queryTokens.size;
-        const phraseSimilarity = diceSimilarity(queryGrams, entry.phraseGrams);
-        const fieldCoverage = fieldOverlap / queryTokens.size;
-        const score = Math.min(1,
-          phraseCoverage * 0.62 +
-          queryCoverage * 0.20 +
-          phraseSimilarity * 0.13 +
-          fieldCoverage * 0.05
-        );
-        return { entry, score, matchedTokens: phraseOverlap };
-      }
-
-      // Backwards-compatible path for reference sheets that contain only
-      // the five classification fields and no task-name / search-phrase column.
-      let numerator = 0;
-      let denominator = 0;
-      let matchedTokens = 0;
-      for (const token of queryTokens) {
-        denominator += 1;
-        let bestFieldWeight = 0;
-        if (entry.fields.typeName.has(token)) bestFieldWeight = 1.35;
-        else if (entry.fields.activityDetails.has(token)) bestFieldWeight = 1.12;
-        else if (entry.fields.type.has(token)) bestFieldWeight = 0.96;
-        else if (entry.fields.activityType.has(token)) bestFieldWeight = 0.82;
-        else if (entry.fields.activityClassification.has(token)) bestFieldWeight = 0.55;
-        if (bestFieldWeight > 0) {
-          numerator += bestFieldWeight / 1.35;
-          matchedTokens++;
-        }
-      }
-      const tokenScore = denominator ? numerator / denominator : 0;
-      const charScore = Math.max(
-        diceSimilarity(queryGrams, charGrams(entry.record.typeName)),
-        diceSimilarity(queryGrams, charGrams(entry.record.activityType)) * 0.9,
-        diceSimilarity(queryGrams, charGrams(entry.record.activityDetails)) * 0.82,
+    const ranked = Array.from(candidateIds)
+      .map((id) => rankCandidate(indexed[id], queryCore, queryTokens, queryGrams, idf))
+      .filter((candidate) => candidate.overlapCount > 0)
+      .sort((a, b) =>
+        b.score - a.score ||
+        b.phraseCoverage - a.phraseCoverage ||
+        b.entry.phraseWordCount - a.entry.phraseWordCount
       );
-      return { entry, score: tokenScore * 0.82 + charScore * 0.18, matchedTokens };
-    }).sort((a, b) => b.score - a.score);
 
-    const best = ranked[0];
-    const secondScore = ranked[1]?.score ?? 0;
+    // Compare distinct output classifications, not repeated examples of the
+    // same classification. This prevents 100 similar historical task rows
+    // from overpowering one clear reference class.
+    const bestByClassification = new Map<string, RankedCandidate>();
+    for (const candidate of ranked) {
+      const key = candidate.entry.classKey;
+      const existing = bestByClassification.get(key);
+      if (!existing || candidate.score > existing.score) bestByClassification.set(key, candidate);
+    }
+
+    const classRanked = Array.from(bestByClassification.values()).sort((a, b) => b.score - a.score);
+    const best = classRanked[0];
+    const secondScore = classRanked[1]?.score ?? 0;
     const bestScore = best?.score ?? 0;
     const margin = bestScore - secondScore;
-    const hasPhrase = Boolean(best?.entry.normalizedPhrase);
-    const enoughEvidence = Boolean(best && best.matchedTokens >= (hasPhrase ? 2 : 1));
+    const hasSpecificPhrase = Boolean(best && best.entry.phraseWordCount >= 2);
+    const strongDirect = Boolean(best && best.direct && best.phraseCoverage >= 0.78 && hasSpecificPhrase);
+    const startsWithSpecificAction = Boolean(best && best.prefix && hasSpecificPhrase && best.phraseCoverage >= 0.78);
+    const enoughEvidence = Boolean(best && (
+      best.overlapCount >= 2 ||
+      ((strongDirect || startsWithSpecificAction) && best.entry.phraseWordCount >= 2)
+    ));
 
     const status: ClassifiedTaskRow['status'] =
-      best && enoughEvidence && bestScore >= 0.58 && margin >= 0.06 ? 'matched' :
-      best && enoughEvidence && bestScore >= 0.32 ? 'review' :
-      'unmatched';
+      best && enoughEvidence && bestScore >= 0.70 && (margin >= 0.045 || strongDirect || startsWithSpecificAction)
+        ? 'matched'
+        : best && best.overlapCount >= 1 && bestScore >= 0.34
+          ? 'review'
+          : 'unmatched';
 
     uniqueResults.set(normalizedTask, resultFor(
       best && status !== 'unmatched' ? best.entry.record : null,
