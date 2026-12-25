@@ -1,10 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { OUTPUT_COLUMNS, toMatrix } from '../../tools/mission-sheet/transform';
-import {
-  CLASSIFICATION_COLUMNS,
-  toClassificationMatrix,
-} from '../../tools/task-classifier/classify';
 import { writeXlsx } from '../../lib/excel';
 import { reduced, useCountUp } from '../shared/motion';
 import type { ReadyData } from '../../lib/useMissionSheet';
@@ -12,11 +8,10 @@ import type { ReadyData } from '../../lib/useMissionSheet';
 const PREVIEW_ROWS = 11;
 
 export default function Result({ data, onReset }: { data: ReadyData; onReset: () => void }) {
-  const { result, fileName, classification } = data;
+  const { result, fileName } = data;
   const root = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [classificationBusy, setClassificationBusy] = useState(false);
   const [error, setError] = useState('');
 
   const tasksRef = useCountUp(result.tasks, 0.9);
@@ -73,25 +68,6 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
       setError('الملف مش اتعمل. جرّب تاني.');
     } finally {
       setBusy(false);
-    }
-  };
-
-  const downloadClassification = async () => {
-    if (!classification) return;
-    setClassificationBusy(true);
-    setError('');
-    try {
-      const base = fileName.replace(/\.[^.]+$/, '');
-      await writeXlsx({
-        sheetName: 'المهام المصنفة',
-        columns: CLASSIFICATION_COLUMNS,
-        matrix: toClassificationMatrix(classification),
-        fileName: 'المهام_المصنفة_' + base + '.xlsx',
-      });
-    } catch {
-      setError('ملف المهام المصنفة مش اتعمل. جرّب تاني.');
-    } finally {
-      setClassificationBusy(false);
     }
   };
 
@@ -162,12 +138,6 @@ export default function Result({ data, onReset }: { data: ReadyData; onReset: ()
               {busy ? 'بيتحمّل…' : 'تحميل الملف'}
               <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
             </button>
-            {classification && (
-              <button type="button" className="w-cta" onClick={downloadClassification} disabled={classificationBusy}>
-                {classificationBusy ? 'بيجهز…' : 'تحميل المهام المصنفة'}
-                <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
-              </button>
-            )}
             <button type="button" className="w-ghost w-ghost-copy" onClick={copy}>{copied ? 'تم النسخ' : 'نسخ الجدول'}</button>
             <button type="button" className="w-ghost" onClick={onReset}>ملف جديد</button>
           </div>
