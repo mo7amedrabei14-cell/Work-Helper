@@ -41,3 +41,46 @@ assert.equal(matrix[1][5], '', 'نوع الحدث must always stay blank');
 assert.equal(matrix[1][6], 'تسليم معونات غذائية للأسر المتضررة');
 assert.equal(matrix.length, 6);
 console.log('Task-classification checks passed.');
+
+
+// The real reference layout has a task-name / search-phrase column before W:AA.
+// It must be used as the lookup key, and the five fields must come from that row.
+const namedReference = parseTaxonomySheets([
+  {
+    name: 'Reference',
+    rows: [
+      ['اسم المهمة', 'تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع'],
+      ['استمارة مهمة توصيل معونة فلسطين', 'مساعدات', 'توصيل', 'معونات اغاثية', 'إستجابة', 'استجابة محلية'],
+      ['استمارة مهمة توصيل معونة فلسطين - شمال سيناء', 'مساعدات', 'توصيل', 'معونات اغاثية', 'إستجابة', 'استجابة غزة'],
+      ['استمارة مهمة توزيع وجبات غذائية - القماش - الاسماعيلية', 'مساعدات', 'توزيع', 'مواد غذائية', 'إستجابة', 'محلية'],
+    ],
+  },
+  {
+    name: 'قواعد',
+    rows: [
+      ['اسم المهمة', 'تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع'],
+      ['توثيق اعلامي', 'اعمال ادارية', 'ميديا', 'توثيق اعلامي', 'إستجابة', 'محلية'],
+    ],
+  },
+]);
+assert.equal(namedReference.ok, true, 'named reference phrase column should be detected');
+if (!namedReference.ok) throw new Error(namedReference.error);
+assert.equal(namedReference.records.length, 4, 'all reference sheets should be combined');
+
+const phraseMatches = classifyTasks(
+  [
+    'استمارة مهمة توصيل معونة فلسطين - شمال سيناء "مفتوحة" اليوم ألف مائة واثنان وسبعون',
+    'استمارة مهمة توثيق إعلامي ليوم تعريفي - مقر الفرع',
+    'تسليم معونات غذائية للأسر المتضررة',
+    'صيانة كوبري الطريق',
+  ],
+  namedReference.records,
+);
+assert.equal(phraseMatches.rows[0].typeName, 'استجابة غزة', 'the longest contained reference phrase must win');
+assert.equal(phraseMatches.rows[0].status, 'matched');
+assert.equal(phraseMatches.rows[1].typeName, 'محلية', 'the separate rules sheet must contribute search aliases');
+assert.equal(phraseMatches.rows[1].status, 'matched');
+assert.equal(phraseMatches.rows[2].typeName, 'محلية', 'fuzzy phrase fallback should offer a supported nearest match');
+assert.equal(phraseMatches.rows[2].status, 'review');
+assert.equal(phraseMatches.rows[3].status, 'unmatched', 'unrelated tasks must remain blank');
+assert.equal(phraseMatches.rows.length, 4, 'all rows must remain in original order');
