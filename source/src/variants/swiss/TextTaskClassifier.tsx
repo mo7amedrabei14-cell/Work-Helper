@@ -3,11 +3,13 @@ import taxonomyWorkbookUrl from '../../tools/task-classifier/التصنيفات.
 import { writeXlsx } from '../../lib/excel';
 import {
   CLASSIFICATION_COLUMNS,
+  getUncertainWorksheetRows,
   toClassificationMatrix,
   type ClassificationResult,
   type TaxonomyRecord,
   type TaxonomyParseResult,
 } from '../../tools/task-classifier/classify';
+import type { LocalAiConnectionStatus } from '../../tools/task-classifier/ollama';
 
 type ModelProgress = {
   phase: 'starting' | 'downloading' | 'ready' | 'error';
@@ -26,7 +28,8 @@ type SemanticWorkerResponse =
   | { type: 'progress'; progress: ModelProgress }
   | { type: 'ready' }
   | { type: 'result'; result: ClassificationResult }
-  | { type: 'work-progress'; progress: { stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding'; done: number; total: number } }
+  | { type: 'work-progress'; progress: { stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding' | 'reasoning'; done: number; total: number } }
+  | { type: 'local-ai-status'; status: LocalAiConnectionStatus }
   | { type: 'error'; message: string };
 
 const INITIAL_MODEL_PROGRESS: ModelProgress = {
@@ -62,8 +65,13 @@ export default function TextTaskClassifier() {
   const [loadingReference, setLoadingReference] = useState(true);
   const [referenceStatus, setReferenceStatus] = useState('بنحمّل ملف التصنيفات المرجعي…');
   const [modelStatus, setModelStatus] = useState<ModelProgress>(INITIAL_MODEL_PROGRESS);
+  const [localAiStatus, setLocalAiStatus] = useState<LocalAiConnectionStatus>({
+    phase: 'offline',
+    model: 'qwen3.5:9b',
+    message: 'جارٍ التحقق من مساعد Qwen المحلي…',
+  });
   const [working, setWorking] = useState(false);
-  const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding'; done: number; total: number } | null>(null);
+  const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding' | 'reasoning'; done: number; total: number } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
@@ -87,6 +95,10 @@ export default function TextTaskClassifier() {
       const message = event.data;
       if (message.type === 'progress') {
         setModelStatus(message.progress);
+        return;
+      }
+      if (message.type === 'local-ai-status') {
+        setLocalAiStatus(message.status);
         return;
       }
       if (message.type === 'ready') {
@@ -240,6 +252,10 @@ export default function TextTaskClassifier() {
       setError('استنى لحد ما نموذج الفهم الدلالي يجهز.');
       return;
     }
+    if (localAiStatus.phase !== 'ready') {
+      setError('مساعد التصنيف المحلي Qwen3.5 9B غير متصل. نفّذ إعداد الربط المحلي مرة واحدة ثم أعد فتح الصفحة.');
+      return;
+    }
     if (!semanticWorkerRef.current) {
       setError('محرك التصنيف مش شغال. حدّث الصفحة وحاول تاني.');
       return;
@@ -263,6 +279,7 @@ export default function TextTaskClassifier() {
         sheetName: 'المهام المصنفة',
         columns: CLASSIFICATION_COLUMNS,
         matrix: toClassificationMatrix(result),
+        highlightRows: getUncertainWorksheetRows(result),
         fileName: 'المهام_المصنفة_نصياً.xlsx',
       });
     } catch {
@@ -275,7 +292,9 @@ export default function TextTaskClassifier() {
   const workPercent = workProgress && workProgress.total > 0
     ? Math.min(100, Math.round((workProgress.done / workProgress.total) * 100))
     : 0;
-  const workLabel = workProgress?.stage === 'reference-cache'
+  const workLabel = workProgress?.stage === 'reasoning'
+    ? 'مراجعة الحالات غير المؤكدة بواسطة Qwen3.5 9B محليًا'
+    : workProgress?.stage === 'reference-cache'
     ? 'تحميل الفهرس الدلالي المحفوظ من قاعدة البيانات المحلية'
     : workProgress?.stage === 'reference-index'
       ? 'إنشاء الفهرس الدلالي لأول مرة وحفظه محليًا'
@@ -286,7 +305,8 @@ export default function TextTaskClassifier() {
   const canClassify = !working &&
     !loadingReference &&
     Boolean(taxonomy?.length) &&
-    modelStatus.phase === 'ready';
+    modelStatus.phase === 'ready' &&
+    localAiStatus.phase === 'ready';
 
   return (
     <div className="w-text-classifier" dir="rtl">
@@ -297,6 +317,21 @@ export default function TextTaskClassifier() {
           : taxonomy
             ? 'ملف التصنيفات جاهز · ' + taxonomy.length.toLocaleString('ar-EG') + ' مرجع'
             : taxonomyError}
+      </div>
+
+      <div className="w-text-local-ai" role="status" aria-live="polite">
+        <div className="w-text-model-line">
+          <span className={'w-text-dot' + (localAiStatus.phase === 'ready' ? ' ready' : ' error')} />
+          <span>{localAiStatus.message}</span>
+          {localAiStatus.phase !== 'ready' && (
+            <a className="w-text-setup-link" href="./Work-Helper-Ollama-Setup.ps1" download>
+              تنزيل إعداد الربط المحلي
+            </a>
+          )}
+        </div>
+        {localAiStatus.phase === 'missing' && (
+          <code className="w-text-local-command">ollama pull qwen3.5:9b</code>
+        )}
       </div>
 
       <div className="w-text-model-status" role="status" aria-live="polite">
@@ -380,7 +415,10 @@ export default function TextTaskClassifier() {
       )}
 
       {error && <p className="w-text-error" role="alert">{error}</p>}
-      <p className="w-text-note">المعالجة والتصنيف بيتموا محليًا في المتصفح، من غير رفع أسماء المهام لأي سيرفر.</p>
+      {result?.warnings?.map((warning, index) => (
+        <p className="w-text-error" role="status" key={index}>تنبيه من المساعد المحلي: {warning}</p>
+      ))}
+      <p className="w-text-note">المراجع والفهم الدلالي ومساعد Qwen يعملون محليًا على جهازك. الصفوف الصفراء اقتراحات تحتاج مراجعة بشرية؛ أسماء المهام لا تُرسل إلى خدمة سحابية.</p>
     </div>
   );
 }
