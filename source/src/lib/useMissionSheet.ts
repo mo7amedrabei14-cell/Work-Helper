@@ -5,6 +5,12 @@ import { detect } from '../tools/mission-sheet/rules';
 import { OUTPUT_COLUMNS, toMatrix, transform, type Result } from '../tools/mission-sheet/transform';
 import { SAMPLE_ROWS } from '../tools/mission-sheet/sample';
 
+/**
+ * The tool's whole behaviour in one hook, so every design direction renders
+ * the same logic and none of them can drift from the transformation.
+ * Nothing here is design-specific.
+ */
+
 export const TOOL_ID = 'mission-sheet';
 export const TOOL_TITLE = 'معالجة استمارة المهمة';
 
@@ -16,6 +22,8 @@ export interface ReadyData {
 }
 
 export type Phase = 'idle' | 'busy' | 'ready' | 'error';
+
+/** What the app is actually doing while it works: each value is a real step. */
 export type ProgressStage = 'read' | 'find' | 'detect' | 'transform';
 
 export interface Progress {
@@ -23,6 +31,8 @@ export interface Progress {
   rows: number;
 }
 
+// Let the browser actually paint the step we are on before the next one blocks
+// the thread: the frame callback alone runs before paint, so wait past it.
 const tick = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)));
 
 export function useMissionSheet() {
@@ -64,14 +74,11 @@ export function useMissionSheet() {
 
       setProgress({ stage: 'transform', rows: Math.max(0, sheet.rows.length - detection.mapping.headerRow - 1) });
       await tick();
-
-      // Keep the original cleaning transform unchanged; classification is a separate result.
       const result = transform(sheet.rows, detection.mapping);
-      const sourceRows = Math.max(0, sheet.rows.length - detection.mapping.headerRow - 1);
       const ready: ReadyData = {
         fileName: file.name,
         sheetName: sheet.name,
-        sourceRows,
+        sourceRows: Math.max(0, sheet.rows.length - detection.mapping.headerRow - 1),
         result,
       };
 
@@ -97,7 +104,7 @@ export function useMissionSheet() {
     }
   }, []);
 
-  // Keep the original demo path independent from the optional classification reference.
+  // ?demo=1 opens the tool on a finished example.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('demo') !== '1') return;
     const detection = detect(SAMPLE_ROWS);
@@ -121,7 +128,6 @@ export function useMissionSheet() {
     setErrorMsg('');
     setDragging(false);
     if (inputRef.current) inputRef.current.value = '';
-    // The taxonomy reference is intentionally retained for the next workbook.
   }, []);
 
   const onDrop = useCallback(
