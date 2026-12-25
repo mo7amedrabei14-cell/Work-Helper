@@ -10,6 +10,7 @@ import {
   type ClassificationResult,
   type TaxonomyRecord,
 } from '../tools/task-classifier/classify';
+import taxonomyWorkbookUrl from '../tools/task-classifier/التصنيفات.xlsx?url';
 import { SAMPLE_ROWS } from '../tools/mission-sheet/sample';
 
 export const TOOL_ID = 'mission-sheet';
@@ -42,12 +43,48 @@ export function useMissionSheet() {
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState<Progress>({ stage: 'read', rows: 0 });
   const [taxonomyRecords, setTaxonomyRecords] = useState<TaxonomyRecord[] | null>(null);
-  const [classificationFileName, setClassificationFileName] = useState('');
-  const [classificationSheetName, setClassificationSheetName] = useState('');
-  const [classificationError, setClassificationError] = useState('');
-  const [classificationBusy, setClassificationBusy] = useState(false);
-  const classificationCount = taxonomyRecords?.length ?? 0;
+  const [taxonomyError, setTaxonomyError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // The taxonomy workbook is bundled with the app; users upload only the task workbook.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTaxonomy = async () => {
+      try {
+        const response = await fetch(taxonomyWorkbookUrl);
+        if (!response.ok) throw new Error('Taxonomy asset request failed');
+
+        const bytes = await response.arrayBuffer();
+        const file = new File([bytes], 'التصنيفات.xlsx', {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        const parsed = parseTaxonomySheets(await readSheets(file));
+        if (!parsed.ok) throw new Error(parsed.error);
+
+        if (!cancelled) {
+          setTaxonomyRecords(parsed.records);
+          setTaxonomyError('');
+        }
+      } catch {
+        if (!cancelled) {
+          setTaxonomyError('تعذر تحميل ملف التصنيفات المدمج. أعد تحميل الصفحة، وإذا استمرت المشكلة راجع ملف التصنيفات.xlsx.');
+        }
+      }
+    };
+
+    void loadTaxonomy();
+    return () => { cancelled = true; };
+  }, []);
+
+  // If the task workbook finishes first, classify it as soon as the bundled reference is ready.
+  useEffect(() => {
+    if (!taxonomyRecords || !data || data.classification) return;
+    setData((current) => current && !current.classification
+      ? { ...current, classification: classifyTasks(current.taskNames, taxonomyRecords) }
+      : current
+    );
+  }, [taxonomyRecords, data]);
 
   const handleFile = useCallback(async (file: File) => {
     setPhase('busy');
@@ -119,32 +156,6 @@ export function useMissionSheet() {
     }
   }, [taxonomyRecords]);
 
-  const handleClassificationFile = useCallback(async (file: File) => {
-    setClassificationBusy(true);
-    setClassificationError('');
-
-    try {
-      const sheets = await readSheets(file);
-      const parsed = parseTaxonomySheets(sheets);
-      if (!parsed.ok) {
-        setClassificationError(parsed.error);
-        return;
-      }
-
-      setTaxonomyRecords(parsed.records);
-      setClassificationFileName(file.name);
-      setClassificationSheetName(parsed.sheetName);
-      setData((current) => current
-        ? { ...current, classification: classifyTasks(current.taskNames, parsed.records) }
-        : current
-      );
-    } catch {
-      setClassificationError('ملف التصنيفات مش مقروء. استخدم ملف Excel بصيغة xlsx أو xls.');
-    } finally {
-      setClassificationBusy(false);
-    }
-  }, []);
-
   // Keep the original demo path independent from the optional classification reference.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('demo') !== '1') return;
@@ -209,11 +220,6 @@ export function useMissionSheet() {
     onDragOver,
     onDragLeave,
     handleFile,
-    handleClassificationFile,
-    classificationFileName,
-    classificationSheetName,
-    classificationCount,
-    classificationError,
-    classificationBusy,
+    taxonomyError,
   };
 }
