@@ -3,10 +3,8 @@ import gsap from 'gsap';
 import { reduced } from '../shared/motion';
 
 const TOOLS = [
-  { n: '01', label: 'تحويل الشيت', hint: 'ملف يدخل، وملف يخرج' },
-  { n: '02', label: 'تصنيف المهام', hint: 'الصق الأسماء وخد Excel' },
-  { n: '03', label: 'الزلازل العالمية', hint: 'من ملف المصدر' },
-  { n: '04', label: 'زلازل مصر', hint: 'تصدير Athena' },
+  { n: '01', label: 'تحويل الشيت', hint: 'ارفع ملف واستلم ملف' },
+  { n: '02', label: 'تصنيف المهام', hint: 'الصق الأسماء واستلم Excel' },
 ];
 
 /** The landing screen: the same page, card and motion as تحويل الشيت. */
@@ -43,7 +41,7 @@ export default function Intro({ onEnter }: { onEnter: () => void }) {
             <span className="w-line"><span>Work Helper</span></span>
             <span className="w-line dim"><span>شغل أوضح، وقت أقل.</span></span>
           </h1>
-          <p className="w-sub">أدوات صغيرة، شغل أوضح، ووقت أقل في المهام المتكررة.</p>
+          <p className="w-sub">ارفع ملف المهام أو الصق أسماءها، واستلم النتيجة في ملف Excel.</p>
         </div>
 
         <div className="w-card">
@@ -71,8 +69,8 @@ export default function Intro({ onEnter }: { onEnter: () => void }) {
               ))}
             </ol>
             <div className="w-chips">
-              <span>٤ أدوات</span>
-              <span>Excel + Text</span>
+              <span>تحويل Excel</span>
+              <span>تصنيف نصي</span>
               <span>عربي RTL</span>
             </div>
           </div>
