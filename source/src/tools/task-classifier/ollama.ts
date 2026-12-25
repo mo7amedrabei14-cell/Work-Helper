@@ -1,5 +1,6 @@
 export const LOCAL_REASONING_MODEL = 'qwen3.5:9b';
 const OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
+let selectedModel = LOCAL_REASONING_MODEL;
 
 export type LocalAiConnectionStatus =
   | { phase: 'ready'; message: string; model: string }
@@ -76,6 +77,7 @@ export async function checkLocalReasoningModel(): Promise<LocalAiConnectionStatu
       };
     }
 
+    selectedModel = installed;
     return {
       phase: 'ready',
       message: 'مساعد Qwen3.5 9B متصل ويعمل محليًا على جهازك.',
@@ -135,10 +137,7 @@ export async function reasonAboutTaskBatch(
 ): Promise<LocalAiDecision[]> {
   if (!tasks.length) return [];
 
-  const connection = await checkLocalReasoningModel();
-  if (connection.phase !== 'ready') {
-    throw new Error(connection.message);
-  }
+  const connection = { phase: 'ready' as const, model: selectedModel };
 
   const promptData = tasks.map((task) => ({
     task_id: task.id,
