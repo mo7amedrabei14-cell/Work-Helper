@@ -20,13 +20,11 @@ const STEPS = [
 
 export default function Upload({ sheet }: { sheet: Sheet }) {
   const root = useRef<HTMLDivElement>(null);
+  const classificationInputRef = useRef<HTMLInputElement>(null);
   const busy = sheet.phase === 'busy';
   const failed = sheet.phase === 'error';
 
   const stageIndex = Math.max(0, STAGES.findIndex((stage) => stage.key === sheet.progress.stage));
-  // While the result is being handed over the card is still on screen fading out.
-  // Keep the last status line and a full track so it reads as one continuous
-  // thing, never as an idle card washing out.
   const handingOff = sheet.phase === 'ready';
   const showStatus = busy || handingOff;
   const shownStage = handingOff ? STAGES.length - 1 : stageIndex;
@@ -37,7 +35,7 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.fromTo('.w-pill', { y: 10 }, { y: 0, duration: 0.55 })
-        .fromTo('.w-line > span', { yPercent: 118 }, { yPercent: 0, duration: 1.15, stagger: 0.1, ease: 'expo.out' }, '-=0.35')
+        .fromTo('.w-line > span', { yPercent: 118 }, { yPercent: 0, duration: 1.15, stagger: 0.1, ease: 'expo.out' })
         .fromTo('.w-sub', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.7 }, '-=0.85')
         .fromTo('.w-card', { opacity: 0, y: 46, scale: 0.965, filter: 'blur(10px)' }, { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 1.15, ease: 'expo.out' }, '-=0.75')
         .fromTo('.w-band', { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'expo.out' }, '-=0.85')
@@ -50,6 +48,18 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
 
   return (
     <div className="w-upload" ref={root}>
+      <input
+        ref={classificationInputRef}
+        type="file"
+        accept=".xlsx,.xls,.xlsm"
+        hidden
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) void sheet.handleClassificationFile(file);
+          event.currentTarget.value = '';
+        }}
+      />
+
       <div className="w-hero">
         <h1 className="w-h1">
           <span className="w-line"><span>ارفع الشيت.</span></span>
@@ -72,7 +82,7 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
           </div>
           <div className="w-grid">
             {Array.from({ length: 7 * 5 }).map((_, i) => (
-              <span key={i}><i style={{ width: `${34 + ((i * 19) % 48)}%` }} /></span>
+              <span key={i}><i style={{ width: String(34 + ((i * 19) % 48)) + '%' }} /></span>
             ))}
           </div>
         </div>
@@ -132,16 +142,33 @@ export default function Upload({ sheet }: { sheet: Sheet }) {
       </div>
 
       <div className="w-cta-row">
-        <button
-          type="button"
-          className="w-cta"
-          disabled={showStatus}
-          onClick={(event) => { event.stopPropagation(); sheet.openPicker(); }}
-        >
-          {showStatus ? 'بنجهز…' : failed ? 'جرّب ملف تاني' : 'اختار ملف'}
-          <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H6m0 0 5-5m-5 5 5 5" /></svg></b>
-        </button>
-        <span className="w-hint">{failed ? 'أو اسحب ملف تاني وأفلته على البطاقة' : 'أو اسحب الملف وأفلته على البطاقة'}</span>
+        <div className="w-cta-actions">
+          <button
+            type="button"
+            className="w-cta"
+            disabled={showStatus}
+            onClick={(event) => { event.stopPropagation(); sheet.openPicker(); }}
+          >
+            {showStatus ? 'بنجهز…' : failed ? 'جرّب ملف تاني' : 'اختار ملف'}
+            <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H6m0 0 5-5m-5 5 5 5" /></svg></b>
+          </button>
+          <button
+            type="button"
+            className="w-cta w-cta-secondary"
+            disabled={sheet.classificationBusy || showStatus}
+            onClick={() => classificationInputRef.current?.click()}
+          >
+            {sheet.classificationBusy ? 'بنقرا المرجع…' : sheet.classificationFileName ? 'تغيير شيت التصنيفات' : 'تحميل شيت التصنيفات'}
+            <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m0 0 5 5m-5-5-5 5" /></svg></b>
+          </button>
+        </div>
+        <span className="w-hint">الأول ملف المهام، والتصنيفات مرجع اختياري للتصنيف.</span>
+        {sheet.classificationFileName && (
+          <span className="w-reference-status">
+            المرجع جاهز · {sheet.classificationCount.toLocaleString('ar-EG')} نوع · {sheet.classificationFileName} · {sheet.classificationSheetName}
+          </span>
+        )}
+        {sheet.classificationError && <span className="w-reference-error">{sheet.classificationError}</span>}
       </div>
     </div>
   );
