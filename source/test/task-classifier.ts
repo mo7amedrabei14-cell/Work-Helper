@@ -150,3 +150,64 @@ const uncertainMatrix = toClassificationMatrix(uncertainMatch);
 assert.equal(uncertainMatrix[1][0], '', 'uncertain classifications must be blank in the exported workbook');
 assert.equal(uncertainMatrix[1][6], 'خدمة مجتمعية عامة', 'the task name must always be retained');
 console.log('Semantic task-classification checks passed.');
+
+
+// The column-V substring rule must take precedence over a conflicting semantic
+// score from another class.
+const directWins = classifyTasksWithEmbeddings(
+  ['تنظيم قافلة طبية للمواطنين في القرية'],
+  [
+    {
+      matchPhrase: 'قافلة طبية',
+      activityClassification: 'الصحة',
+      activityType: 'قوافل طبية',
+      activityDetails: 'خدمات الكشف الطبي',
+      type: 'خدمات صحية',
+      typeName: 'قافلة طبية',
+    },
+    {
+      matchPhrase: 'توزيع وجبات غذائية',
+      activityClassification: 'الإغاثة',
+      activityType: 'توزيع غذاء',
+      activityDetails: 'تقديم وجبات للأسر',
+      type: 'خدمات إغاثية',
+      typeName: 'مساعدات غذائية',
+    },
+  ],
+  [[0, 1, 0], [1, 0, 0]],
+  [[1, 0, 0]],
+);
+assert.equal(directWins.rows[0].typeName, 'قافلة طبية');
+assert.equal(directWins.rows[0].status, 'matched');
+assert.equal(directWins.rows[0].score, 1, 'a unique exact V phrase hit is the top-priority match');
+
+// Two equally specific direct phrases with different taxonomy outputs are not
+// silently treated as the same classification.
+const directTie = classifyTasksWithEmbeddings(
+  ['مهمة دعم نفسي وتعليمي للأطفال'],
+  [
+    {
+      matchPhrase: 'دعم نفسي',
+      activityClassification: 'الصحة',
+      activityType: 'دعم نفسي',
+      activityDetails: 'جلسات دعم نفسي',
+      type: 'خدمات صحية',
+      typeName: 'دعم نفسي',
+    },
+    {
+      matchPhrase: 'دعم تعليمي',
+      activityClassification: 'التعليم',
+      activityType: 'دعم تعليمي',
+      activityDetails: 'جلسات دعم تعليمي',
+      type: 'خدمات تعليمية',
+      typeName: 'دعم تعليمي',
+    },
+  ],
+  [[1, 0, 0], [0, 1, 0]],
+  [[0, 1, 0]],
+);
+assert.equal(directTie.rows[0].status, 'review');
+const directTieMatrix = toClassificationMatrix(directTie);
+assert.equal(directTieMatrix[1][0], '');
+assert.equal(directTieMatrix[1][6], 'مهمة دعم نفسي وتعليمي للأطفال');
+console.log('Direct phrase priority checks passed.');
