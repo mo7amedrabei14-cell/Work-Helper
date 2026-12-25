@@ -280,11 +280,7 @@ export function classifyTasksWithEmbeddings(
       const semantic = Math.max(0, dot(queryVector, referenceVectors[index] ?? []));
       const lexical = lexicalScore(queryTokens, entry.phraseTokens, entry.contextTokens, idf);
       const character = dice(queryGrams, trigrams(entry.phrase));
-      const direct = Boolean(
-        entry.phrase &&
-        entry.phraseTokens.size >= 2 &&
-        queryText.includes(entry.phrase)
-      );
+      const direct = Boolean(entry.phrase && queryText.includes(entry.phrase));
       const specificity = Math.min(0.10, entry.phraseTokens.size * 0.015);
       const score = Math.min(
         1,
@@ -300,13 +296,50 @@ export function classifyTasksWithEmbeddings(
         semantic,
         direct,
         phraseWordCount: entry.phraseTokens.size,
+        phraseLength: entry.phrase.length,
       };
     }).sort((a, b) =>
       b.score - a.score ||
-      b.phraseWordCount - a.phraseWordCount
+      b.phraseLength - a.phraseLength
     );
 
-    // Collapse repeated reference examples only when their five output fields agree.
+    // First honour the workbook's V:AA lookup rule. Prefer the longest phrase
+    // contained in the title; don't let a fuzzy semantic candidate override it.
+    const directCandidates = ranked.filter((candidate) => candidate.direct);
+    if (directCandidates.length) {
+      const longestPhrase = Math.max(...directCandidates.map((candidate) => candidate.phraseLength));
+      const mostSpecific = directCandidates.filter((candidate) => candidate.phraseLength === longestPhrase);
+
+      // Collapse repeat examples only when their five output fields agree.
+      const directByClass = new Map<string, typeof mostSpecific[number]>();
+      for (const candidate of mostSpecific) {
+        const existing = directByClass.get(candidate.entry.classKey);
+        if (!existing || candidate.score > existing.score) {
+          directByClass.set(candidate.entry.classKey, candidate);
+        }
+      }
+
+      const directClasses = Array.from(directByClass.values()).sort((a, b) => b.score - a.score);
+      if (directClasses.length === 1) {
+        uniqueResults.set(queryText, resultFor(directClasses[0].entry.record, 1, 'matched'));
+        continue;
+      }
+
+      // If equally specific direct phrases lead to different classes, use
+      // semantic evidence only to resolve among those direct matches.
+      const tieRanked = directClasses;
+      const bestDirect = tieRanked[0];
+      const secondDirect = tieRanked[1];
+      const directMargin = bestDirect.score - (secondDirect?.score ?? 0);
+      if (bestDirect.semantic >= 0.75 && directMargin >= 0.055) {
+        uniqueResults.set(queryText, resultFor(bestDirect.entry.record, bestDirect.score, 'matched'));
+        continue;
+      }
+      uniqueResults.set(queryText, resultFor(bestDirect.entry.record, bestDirect.score, 'review'));
+      continue;
+    }
+
+    // No V-phrase hit: compare the task semantically against every taxonomy row.
     const bestByClass = new Map<string, typeof ranked[number]>();
     for (const candidate of ranked) {
       const existing = bestByClass.get(candidate.entry.classKey);
@@ -324,24 +357,14 @@ export function classifyTasksWithEmbeddings(
 
     const second = classes[1];
     const margin = best.score - (second?.score ?? 0);
-    const directClasses = classes
-      .filter((candidate) => candidate.direct)
-      .sort((a, b) => b.phraseWordCount - a.phraseWordCount || b.score - a.score);
-    const directResolved = best.direct && (
-      directClasses.length === 1 ||
-      best.phraseWordCount > (directClasses[1]?.phraseWordCount ?? 0) ||
-      (best.phraseWordCount === directClasses[1]?.phraseWordCount && margin >= 0.06)
-    );
 
     // Precision-first: uncertain suggestions are not exported as confirmed labels.
     const status: ClassifiedTaskRow['status'] =
-      directResolved
+      best.semantic >= 0.75 && best.score >= 0.72 && margin >= 0.055
         ? 'matched'
-        : best.semantic >= 0.75 && best.score >= 0.72 && margin >= 0.055
-          ? 'matched'
-          : best.semantic >= 0.60 && best.score >= 0.61
-            ? 'review'
-            : 'unmatched';
+        : best.semantic >= 0.60 && best.score >= 0.61
+          ? 'review'
+          : 'unmatched';
 
     uniqueResults.set(
       queryText,
