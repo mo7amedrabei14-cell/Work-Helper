@@ -84,3 +84,23 @@ assert.ok(phraseMatches.rows[2].typeName, 'fuzzy phrase fallback should offer a 
 assert.equal(phraseMatches.rows[2].status, 'review', 'a non-exact but plausible match must be marked for review');
 assert.equal(phraseMatches.rows[3].status, 'unmatched', 'unrelated tasks must remain blank');
 assert.equal(phraseMatches.rows.length, 4, 'all rows must remain in original order');
+
+
+// The user's formula uses V as the search phrase even when that header is not
+// named; W:AA remain the five adjacent output columns.
+const positionalReference = parseTaxonomySheets([{
+  name: 'Reference',
+  rows: [
+    ['V', 'تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع'],
+    ['استمارة مهمة استقبال الوفد السعودي', 'تنمية موارد', 'استقبال', 'استقبال وفود', 'إستجابة', 'محلية'],
+  ],
+}]);
+assert.equal(positionalReference.ok, true);
+if (!positionalReference.ok) throw new Error(positionalReference.error);
+assert.equal(positionalReference.records[0].matchPhrase, 'استمارة مهمة استقبال الوفد السعودي');
+const positionalMatch = classifyTasks(
+  ['استمارة مهمة استقبال الوفد السعودي - مطار القاهرة'],
+  positionalReference.records,
+);
+assert.equal(positionalMatch.rows[0].typeName, 'محلية', 'column V must be inferred as the phrase immediately before W:AA');
+assert.equal(positionalMatch.rows[0].status, 'matched');
