@@ -13,6 +13,7 @@ type WorkerResponse =
   | { type: 'progress'; progress: import('./semantic').SemanticModelProgress }
   | { type: 'ready' }
   | { type: 'result'; result: import('./classify').ClassificationResult }
+  | { type: 'work-progress'; progress: import('./semantic').ClassificationWorkProgress }
   | { type: 'error'; message: string };
 
 const workerScope = self as unknown as {
@@ -34,7 +35,9 @@ workerScope.addEventListener('message', async (event) => {
     }
 
     if (request.type === 'classify') {
-      const result = await classifyTasksSemantically(request.taskNames, request.taxonomy);
+      const result = await classifyTasksSemantically(request.taskNames, request.taxonomy, (progress) => {
+        workerScope.postMessage({ type: 'work-progress', progress });
+      });
       workerScope.postMessage({ type: 'result', result });
     }
   } catch (error) {
