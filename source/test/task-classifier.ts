@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { classifyTasks, parseTaxonomySheets, toClassificationMatrix } from '../src/tools/task-classifier/classify';
+import { classifyTasksWithEmbeddings } from '../src/tools/task-classifier/semantic';
 
 const reference = [
   ['تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع', 'نوع الحدث'],
@@ -104,3 +105,48 @@ const positionalMatch = classifyTasks(
 );
 assert.equal(positionalMatch.rows[0].typeName, 'محلية', 'column V must be inferred as the phrase immediately before W:AA');
 assert.equal(positionalMatch.rows[0].status, 'matched');
+
+
+// Semantic ranking must consider every reference row, even when no literal
+// token is shared between the user's wording and the reference phrase.
+const semanticTaxonomy = [
+  {
+    matchPhrase: 'جلسات دعم نفسي للأطفال',
+    activityClassification: 'الدعم النفسي',
+    activityType: 'دعم نفسي',
+    activityDetails: 'جلسات نفسية للأطفال',
+    type: 'خدمات حماية',
+    typeName: 'دعم نفسي للأطفال',
+  },
+  {
+    matchPhrase: 'توزيع وجبات غذائية',
+    activityClassification: 'المساعدات',
+    activityType: 'توزيع غذاء',
+    activityDetails: 'تقديم وجبات للأسر',
+    type: 'خدمات إغاثية',
+    typeName: 'مساعدات غذائية',
+  },
+] as const;
+
+// Unit-test the ranking layer with deterministic vectors. The actual browser
+// model is exercised by the application and is intentionally not downloaded in CI.
+const semanticMatch = classifyTasksWithEmbeddings(
+  ['الإسناد المعنوي للصغار'],
+  semanticTaxonomy as unknown as typeof parsed.records,
+  [[1, 0, 0], [0, 1, 0]],
+  [[1, 0, 0]],
+);
+assert.equal(semanticMatch.rows[0].status, 'matched');
+assert.equal(semanticMatch.rows[0].typeName, 'دعم نفسي للأطفال');
+
+const uncertainMatch = classifyTasksWithEmbeddings(
+  ['خدمة مجتمعية عامة'],
+  semanticTaxonomy as unknown as typeof parsed.records,
+  [[1, 0, 0], [1, 0, 0]],
+  [[1, 0, 0]],
+);
+assert.equal(uncertainMatch.rows[0].status, 'review', 'close semantic candidates must not be silently confirmed');
+const uncertainMatrix = toClassificationMatrix(uncertainMatch);
+assert.equal(uncertainMatrix[1][0], '', 'uncertain classifications must be blank in the exported workbook');
+assert.equal(uncertainMatrix[1][6], 'خدمة مجتمعية عامة', 'the task name must always be retained');
+console.log('Semantic task-classification checks passed.');
