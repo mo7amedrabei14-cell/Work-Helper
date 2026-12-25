@@ -1,4 +1,5 @@
 import { normalizeAr } from '../../lib/normalize';
+import { reasonAboutTaskBatch, type LocalAiTask, type LocalAiCandidate } from './ollama';
 import type {
   ClassifiedTaskRow,
   ClassificationResult,
@@ -203,7 +204,7 @@ async function saveReferenceIndex(
 }
 
 export interface ClassificationWorkProgress {
-  stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding';
+  stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding' | 'reasoning';
   done: number;
   total: number;
 }
@@ -599,6 +600,7 @@ export async function classifyTasksSemantically(
   const uniqueQueries = Array.from(new Set(taskNames.map(comparisonText).filter(Boolean)));
   const resolved = new Map<string, Omit<ClassifiedTaskRow, 'taskName'>>();
   const unresolved: string[] = [];
+  const localAiWarnings: string[] = [];
 
   const indexed = taxonomy.map((record) => ({
     record,
@@ -701,9 +703,128 @@ export async function classifyTasksSemantically(
         queryVectors,
       );
 
-      for (const row of batchResult.rows) {
-        const { taskName, ...classification } = row;
-        resolved.set(comparisonText(taskName), classification);
+      const batchRows = new Map(batchResult.rows.map((row) => [comparisonText(row.taskName), row]));
+      const localAiWork: Array<{
+        task: LocalAiTask;
+        candidates: Array<{ record: TaxonomyRecord; similarity: number; id: string }>;
+        fallback: ClassifiedTaskRow;
+      }> = [];
+
+      // Clear semantic matches stay automatic. The stronger local reasoning
+      // model is reserved for uncertain rows where judgment can improve recall.
+      for (let queryIndex = 0; queryIndex < batch.length; queryIndex++) {
+        const query = batch[queryIndex];
+        const fallback = batchRows.get(comparisonText(query));
+        if (!fallback) continue;
+
+        if (fallback.status === 'matched') {
+          const { taskName, ...classification } = fallback;
+          resolved.set(comparisonText(taskName), classification);
+          continue;
+        }
+
+        const ranked = referenceRecords.map((record, referenceIndex) => ({
+          record,
+          similarity: Math.max(0, dot(queryVectors[queryIndex] ?? [], referenceVectors[referenceIndex] ?? [])),
+          classKey: [
+            record.activityClassification,
+            record.activityType,
+            record.activityDetails,
+            record.type,
+            record.typeName,
+          ].map(normalizeAr).join('\u001f'),
+        })).sort((left, right) => right.similarity - left.similarity);
+
+        const byClass = new Map<string, typeof ranked[number]>();
+        for (const candidate of ranked) {
+          if (!byClass.has(candidate.classKey)) byClass.set(candidate.classKey, candidate);
+        }
+
+        const candidates = Array.from(byClass.values()).slice(0, 6).map((candidate, index) => ({
+          ...candidate,
+          id: 'C' + (index + 1),
+        }));
+
+        const modelCandidates: LocalAiCandidate[] = candidates.map((candidate) => ({
+          id: candidate.id,
+          matchPhrase: candidate.record.matchPhrase,
+          activityClassification: candidate.record.activityClassification,
+          activityType: candidate.record.activityType,
+          activityDetails: candidate.record.activityDetails,
+          type: candidate.record.type,
+          typeName: candidate.record.typeName,
+          similarity: candidate.similarity,
+        }));
+
+        localAiWork.push({
+          task: {
+            id: 'T' + (start + queryIndex + 1),
+            text: query,
+            candidates: modelCandidates,
+          },
+          candidates,
+          fallback,
+        });
+      }
+
+      const reasoningBatchSize = 8;
+      for (let reasoningStart = 0; reasoningStart < localAiWork.length; reasoningStart += reasoningBatchSize) {
+        const reasoningBatch = localAiWork.slice(reasoningStart, reasoningStart + reasoningBatchSize);
+        try {
+          const decisions = await reasonAboutTaskBatch(reasoningBatch.map((item) => item.task));
+          const decisionsByTask = new Map(decisions.map((decision) => [decision.task_id, decision]));
+
+          for (const item of reasoningBatch) {
+            const decision = decisionsByTask.get(item.task.id);
+            const selected = decision?.candidate_id
+              ? item.candidates.find((candidate) => candidate.id === decision.candidate_id)
+              : undefined;
+
+            let classification: Omit<ClassifiedTaskRow, 'taskName'>;
+            if (selected && decision?.confidence !== 'none') {
+              const status: ClassifiedTaskRow['status'] =
+                decision?.confidence === 'high' ? 'matched' : 'review';
+              classification = resultFor(selected.record, selected.similarity, status);
+            } else if (item.fallback.matchPhrase && item.fallback.score >= 0.34) {
+              // When the model rejects every candidate, retain the nearest useful
+              // option as an explicitly uncertain suggestion instead of hiding it.
+              classification = resultFor(item.fallback, item.fallback.score, 'review');
+            } else {
+              classification = resultFor(null, 0, 'unmatched');
+            }
+
+            resolved.set(comparisonText(item.task.text), classification);
+          }
+        } catch (error) {
+          // Keep the semantic suggestions, but never promote them to confirmed.
+          for (const item of reasoningBatch) {
+            const fallback = item.fallback;
+            const classification = fallback.matchPhrase && fallback.score >= 0.34
+              ? resultFor(fallback, fallback.score, 'review')
+              : resultFor(null, 0, 'unmatched');
+            resolved.set(comparisonText(item.task.text), classification);
+          }
+          localAiWarnings.push(
+            error instanceof Error ? error.message : 'تعذر إكمال المراجعة بالذكاء المحلي.',
+          );
+          // Avoid repeating a failed long request for every remaining batch.
+          for (const remaining of localAiWork.slice(reasoningStart + reasoningBatchSize)) {
+            const fallback = remaining.fallback;
+            resolved.set(
+              comparisonText(remaining.task.text),
+              fallback.matchPhrase && fallback.score >= 0.34
+                ? resultFor(fallback, fallback.score, 'review')
+                : resultFor(null, 0, 'unmatched'),
+            );
+          }
+          break;
+        }
+
+        onProgress?.({
+          stage: 'reasoning',
+          done: Math.min(reasoningStart + reasoningBatch.length, localAiWork.length),
+          total: localAiWork.length,
+        });
       }
 
       onProgress?.({
@@ -724,5 +845,6 @@ export async function classifyTasksSemantically(
     matched: rows.filter((row) => row.status === 'matched').length,
     needsReview: rows.filter((row) => row.status === 'review').length,
     unmatched: rows.filter((row) => row.status === 'unmatched').length,
+    ...(localAiWarnings.length ? { warnings: Array.from(new Set(localAiWarnings)) } : {}),
   };
 }
