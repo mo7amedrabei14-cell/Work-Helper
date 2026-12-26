@@ -16,7 +16,7 @@ let databasePromise: Promise<IDBDatabase | null> | null = null;
 
 export function taskCorrectionKey(taskName: string): string {
   return normalizeAr(taskName)
-    .replace(/\s+(?:مفتوحه|مغلقه|معلقه|عاديه)\s+اليوم\b.*$/u, '')
+    .replace(/\s+(?:مفتوحه|مغلقه|معلقه|عاديه)\s+اليوم.*$/u, '')
     .replace(/\s+\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\s*$/u, '')
     .split(' ')
     .filter((part) => part !== 'استماره' && part !== 'مهمه')
