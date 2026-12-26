@@ -10,6 +10,15 @@ import {
   type TaxonomyParseResult,
 } from '../../tools/task-classifier/classify';
 import type { LocalAiConnectionStatus } from '../../tools/task-classifier/ollama';
+import { normalizeAr } from '../../lib/normalize';
+import {
+  applyTaskCorrections,
+  clearTaskCorrections,
+  loadTaskCorrections,
+  saveTaskCorrection,
+  taskCorrectionKey,
+  type StoredTaskCorrection,
+} from '../../tools/task-classifier/corrections';
 
 type ModelProgress = {
   phase: 'starting' | 'downloading' | 'ready' | 'error';
@@ -75,12 +84,30 @@ export default function TextTaskClassifier() {
   const [downloading, setDownloading] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
+  const [corrections, setCorrections] = useState<StoredTaskCorrection[]>([]);
+  const correctionsRef = useRef<StoredTaskCorrection[]>([]);
+  const [correctionTaskQuery, setCorrectionTaskQuery] = useState('');
+  const [selectedCorrectionTask, setSelectedCorrectionTask] = useState<string | null>(null);
+  const [correctionClassQuery, setCorrectionClassQuery] = useState('');
+  const [savingCorrection, setSavingCorrection] = useState(false);
+  const [memoryNotice, setMemoryNotice] = useState('');
   const semanticWorkerRef = useRef<Worker | null>(null);
 
   const taskNames = useMemo(
     () => taskText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
     [taskText],
   );
+
+  // Confirmed corrections are private to this browser profile and load from IndexedDB.
+  useEffect(() => {
+    let active = true;
+    void loadTaskCorrections().then((loaded) => {
+      if (!active) return;
+      correctionsRef.current = loaded;
+      setCorrections(loaded);
+    });
+    return () => { active = false; };
+  }, []);
 
   // The model initializes and downloads as soon as this page opens, in a worker.
   // It no longer waits for the first classification click and does not block React.
@@ -110,7 +137,7 @@ export default function TextTaskClassifier() {
         return;
       }
       if (message.type === 'result') {
-        setResult(message.result);
+        setResult(applyTaskCorrections(message.result, correctionsRef.current));
         setWorking(false);
         setWorkProgress(null);
         return;
@@ -270,6 +297,74 @@ export default function TextTaskClassifier() {
     });
   };
 
+  const taskMatches = useMemo(() => {
+    const needle = normalizeAr(correctionTaskQuery);
+    if (!needle || !result) return [];
+    const seen = new Set<string>();
+    return result.rows.filter((row) => {
+      const key = taskCorrectionKey(row.taskName);
+      if (!key.includes(needle) || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 8);
+  }, [correctionTaskQuery, result]);
+
+  const correctionChoices = useMemo(() => {
+    const needle = normalizeAr(correctionClassQuery);
+    if (!needle || !taxonomy) return [];
+    return taxonomy.filter((record) => normalizeAr([
+      record.matchPhrase,
+      record.activityClassification,
+      record.activityType,
+      record.activityDetails,
+      record.type,
+      record.typeName,
+    ].join(' ')).includes(needle)).slice(0, 8);
+  }, [correctionClassQuery, taxonomy]);
+
+  const confirmCorrection = async (record: TaxonomyRecord) => {
+    if (!selectedCorrectionTask) return;
+    setSavingCorrection(true);
+    setMemoryNotice('');
+    const key = taskCorrectionKey(selectedCorrectionTask);
+    const saved = await saveTaskCorrection(selectedCorrectionTask, record);
+    if (!saved) {
+      setMemoryNotice('تعذر حفظ التصحيح في قاعدة البيانات المحلية لهذا المتصفح.');
+      setSavingCorrection(false);
+      return;
+    }
+    const nextCorrection: StoredTaskCorrection = {
+      key,
+      taskName: selectedCorrectionTask,
+      record,
+      updatedAt: Date.now(),
+    };
+    const next = [
+      ...correctionsRef.current.filter((item) => item.key !== key),
+      nextCorrection,
+    ];
+    correctionsRef.current = next;
+    setCorrections(next);
+    setResult((current) => current ? applyTaskCorrections(current, next) : current);
+    setMemoryNotice('تم حفظ تصحيحك محليًا. سيُستخدم تلقائيًا مع نفس اسم المهمة في المرات القادمة.');
+    setCorrectionTaskQuery('');
+    setSelectedCorrectionTask(null);
+    setCorrectionClassQuery('');
+    setSavingCorrection(false);
+  };
+
+  const clearMemory = async () => {
+    if (!window.confirm('هل تريد مسح كل التصحيحات التي حفظتها على هذا المتصفح؟')) return;
+    const cleared = await clearTaskCorrections();
+    if (!cleared) {
+      setMemoryNotice('تعذر مسح ذاكرة التصحيحات المحلية.');
+      return;
+    }
+    correctionsRef.current = [];
+    setCorrections([]);
+    setMemoryNotice('تم مسح ذاكرة التصحيحات. نتائج الملف الحالي لن تتغير.');
+  };
+
   const download = async () => {
     if (!result) return;
     setDownloading(true);
@@ -412,6 +507,105 @@ export default function TextTaskClassifier() {
           <span><b>{result.needsReview.toLocaleString('ar-EG')}</b> اقتراحات للمراجعة</span>
           <span><b>{result.unmatched.toLocaleString('ar-EG')}</b> بدون تطابق</span>
         </div>
+      )}
+
+      {result && (
+        <section className="w-text-learning" aria-label="ذاكرة التصحيحات المحلية">
+          <div className="w-text-learning-heading">
+            <div>
+              <strong>علّم Work Helper من تصحيحاتك</strong>
+              <span>اختَر المهمة، ثم ابحث عن التصنيف الصحيح من ملف المراجع.</span>
+            </div>
+            <span className="w-text-memory-count">{corrections.length.toLocaleString('ar-EG')} تصحيح محفوظ</span>
+          </div>
+
+          <label className="w-text-learning-label" htmlFor="correction-task-search">1. ابحث عن المهمة التي تريد تصحيحها</label>
+          <input
+            id="correction-task-search"
+            className="w-text-learning-input"
+            value={correctionTaskQuery}
+            onChange={(event) => {
+              setCorrectionTaskQuery(event.target.value);
+              setSelectedCorrectionTask(null);
+              setCorrectionClassQuery('');
+              setMemoryNotice('');
+            }}
+            placeholder="اكتب جزءًا من اسم المهمة…"
+            dir="rtl"
+          />
+          {taskMatches.length > 0 && !selectedCorrectionTask && (
+            <div className="w-text-learning-options">
+              {taskMatches.map((row) => (
+                <button
+                  type="button"
+                  key={taskCorrectionKey(row.taskName)}
+                  className="w-text-learning-option"
+                  onClick={() => {
+                    setSelectedCorrectionTask(row.taskName);
+                    setCorrectionTaskQuery(row.taskName);
+                    setCorrectionClassQuery('');
+                  }}
+                >
+                  <span>{row.taskName}</span>
+                  <small>{row.status === 'matched' ? 'مصنف' : row.status === 'review' ? 'يحتاج مراجعة' : 'بدون تطابق'}</small>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {selectedCorrectionTask && (
+            <>
+              <div className="w-text-selected-task">
+                <span>المهمة المختارة</span>
+                <strong>{selectedCorrectionTask}</strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCorrectionTask(null);
+                    setCorrectionClassQuery('');
+                  }}
+                >تغيير المهمة</button>
+              </div>
+              <label className="w-text-learning-label" htmlFor="correction-class-search">2. ابحث عن التصنيف الصحيح</label>
+              <input
+                id="correction-class-search"
+                className="w-text-learning-input"
+                value={correctionClassQuery}
+                onChange={(event) => setCorrectionClassQuery(event.target.value)}
+                placeholder="ابحث باسم النوع أو تفاصيل النشاط أو عبارة المرجع…"
+                dir="rtl"
+              />
+              {correctionChoices.length > 0 && (
+                <div className="w-text-learning-options">
+                  {correctionChoices.map((record, index) => (
+                    <button
+                      type="button"
+                      key={taskCorrectionKey(record.matchPhrase + ' ' + record.typeName) + index}
+                      className="w-text-learning-option"
+                      disabled={savingCorrection}
+                      onClick={() => void confirmCorrection(record)}
+                    >
+                      <strong>{record.typeName || record.activityType || record.activityClassification}</strong>
+                      <span>{[record.activityClassification, record.activityType, record.activityDetails].filter(Boolean).join(' · ')}</span>
+                      <small>احفظ هذا التصنيف كتصحيح مؤكد</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {correctionClassQuery && correctionChoices.length === 0 && (
+                <p className="w-text-learning-empty">مش لاقي تصنيفًا مطابقًا في ملف المراجع. جرّب كلمة مختلفة.</p>
+              )}
+            </>
+          )}
+
+          <div className="w-text-learning-footer">
+            <span>التصحيحات محفوظة في متصفحك فقط، ولا تُرسل إلى أي خدمة سحابية.</span>
+            {corrections.length > 0 && (
+              <button type="button" onClick={() => void clearMemory()}>مسح الذاكرة المحلية</button>
+            )}
+          </div>
+          {memoryNotice && <p className="w-text-learning-notice" role="status">{memoryNotice}</p>}
+        </section>
       )}
 
       {error && <p className="w-text-error" role="alert">{error}</p>}
