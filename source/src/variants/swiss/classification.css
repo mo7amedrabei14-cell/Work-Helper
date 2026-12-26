@@ -235,3 +235,172 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+
+/* Local correction memory: compact, searchable, and deliberately quiet. */
+.w-embed .w-text-learning {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 15px;
+  border: 1px solid var(--w-line);
+  border-radius: 18px;
+  background: #FAFBFA;
+}
+.w-embed .w-text-learning-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.w-embed .w-text-learning-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.w-embed .w-text-learning-heading strong {
+  color: var(--w-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.w-embed .w-text-learning-heading span {
+  color: var(--w-muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+.w-embed .w-text-memory-count {
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 99px;
+  background: #EEF3EF;
+  color: #52665A !important;
+  font-variant-numeric: tabular-nums;
+}
+.w-embed .w-text-learning-label {
+  color: var(--w-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.w-embed .w-text-learning-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--w-line);
+  border-radius: 11px;
+  outline: none;
+  background: #FFFFFF;
+  color: var(--w-ink);
+  font: inherit;
+  font-size: 11.5px;
+}
+.w-embed .w-text-learning-input:focus {
+  border-color: rgba(70, 112, 88, .55);
+  box-shadow: 0 0 0 3px rgba(70, 112, 88, .08);
+}
+.w-embed .w-text-learning-options {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 235px;
+  overflow: auto;
+}
+.w-embed .w-text-learning-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--w-line);
+  border-radius: 10px;
+  background: #FFFFFF;
+  color: var(--w-ink);
+  text-align: right;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.w-embed .w-text-learning-option:hover:not(:disabled) {
+  border-color: rgba(70, 112, 88, .45);
+  background: #F5F8F5;
+}
+.w-embed .w-text-learning-option:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+.w-embed .w-text-learning-option > span {
+  color: var(--w-muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+.w-embed .w-text-learning-option > strong {
+  color: var(--w-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.w-embed .w-text-learning-option > small {
+  color: #66796C;
+  font-size: 10px;
+}
+.w-embed .w-text-selected-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #F0F3F0;
+}
+.w-embed .w-text-selected-task > span {
+  color: var(--w-muted);
+  font-size: 10px;
+}
+.w-embed .w-text-selected-task > strong {
+  flex: 1 1 100%;
+  color: var(--w-ink);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.7;
+}
+.w-embed .w-text-selected-task > button,
+.w-embed .w-text-learning-footer > button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #566B5D;
+  font: inherit;
+  font-size: 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.w-embed .w-text-learning-empty,
+.w-embed .w-text-learning-notice {
+  margin: 0;
+  color: var(--w-muted);
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+.w-embed .w-text-learning-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 3px;
+}
+.w-embed .w-text-learning-footer > span {
+  color: var(--w-dim);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.w-embed .w-text-learning-notice {
+  color: #52665A;
+}
+@media (max-width: 480px) {
+  .w-embed .w-text-learning { padding: 12px; }
+  .w-embed .w-text-learning-heading { flex-direction: column; }
+  .w-embed .w-text-memory-count { align-self: flex-start; }
+}
