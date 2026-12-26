@@ -303,7 +303,7 @@ export default function TextTaskClassifier() {
     const seen = new Set<string>();
     return result.rows.filter((row) => {
       const key = taskCorrectionKey(row.taskName);
-      if (!key.includes(needle) || seen.has(key)) return false;
+      if (!normalizeAr(row.taskName).includes(needle) || seen.has(key)) return false;
       seen.add(key);
       return true;
     }).slice(0, 8);
