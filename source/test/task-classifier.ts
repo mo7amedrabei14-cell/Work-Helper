@@ -4,6 +4,11 @@ import * as XLSX from 'xlsx';
 import { classifyTasks, getUncertainWorksheetRows, parseTaxonomySheets, toClassificationMatrix } from '../src/tools/task-classifier/classify';
 import { classifyTasksWithEmbeddings } from '../src/tools/task-classifier/semantic';
 import { normalizeAr } from '../src/lib/normalize';
+import {
+  applyTaskCorrections,
+  taskCorrectionKey,
+  type StoredTaskCorrection,
+} from '../src/tools/task-classifier/corrections';
 
 const reference = [
   ['تصنيف النشاط', 'نوع النشاط', 'تفاصيل النشاط', 'النوع', 'اسم النوع', 'نوع الحدث'],
@@ -45,6 +50,41 @@ assert.equal(matrix[1][5], '', 'نوع الحدث must always stay blank');
 assert.equal(matrix[1][6], 'تسليم معونات غذائية للأسر المتضررة');
 assert.equal(matrix.length, 6);
 console.log('Task-classification checks passed.');
+
+
+const correctionTaskName = 'استمارة مهمة توزيع معونات غذائية للأسر المتضررة "مفتوحة" اليوم ١٢٣';
+const correctionBaseName = 'توزيع معونات غذائية للأسر المتضررة';
+assert.equal(
+  taskCorrectionKey(correctionTaskName),
+  taskCorrectionKey(correctionBaseName),
+  'task correction keys should ignore form boilerplate, daily state and Arabic counters',
+);
+const correctedRecord = {
+  matchPhrase: 'توزيع معونات غذائية للأسر المتضررة',
+  activityClassification: 'الإغاثة',
+  activityType: 'توزيع مساعدات',
+  activityDetails: 'توزيع معونات غذائية للأسر المتضررة',
+  type: 'خدمات إنسانية',
+  typeName: 'توزيع مساعدات غذائية',
+};
+const storedCorrection: StoredTaskCorrection = {
+  key: taskCorrectionKey(correctionTaskName),
+  taskName: correctionTaskName,
+  record: correctedRecord,
+  updatedAt: 1,
+};
+const beforeLearning = classifyTasks(
+  [correctionTaskName, correctionTaskName, 'صيانة كوبري الطريق'],
+  parsed.records,
+);
+const afterLearning = applyTaskCorrections(beforeLearning, [storedCorrection]);
+assert.equal(afterLearning.rows[0].status, 'matched');
+assert.equal(afterLearning.rows[1].typeName, 'توزيع مساعدات غذائية');
+assert.equal(afterLearning.rows[2].status, 'unmatched');
+assert.equal(afterLearning.matched, 2);
+assert.equal(afterLearning.unmatched, 1);
+console.log('Local correction memory checks passed.');
+
 
 
 // The real reference layout has a task-name / search-phrase column before W:AA.
