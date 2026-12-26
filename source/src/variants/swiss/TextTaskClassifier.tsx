@@ -47,6 +47,25 @@ const INITIAL_MODEL_PROGRESS: ModelProgress = {
   message: 'بنجهز نموذج الفهم الدلالي',
 };
 
+const CORRECTION_FIELDS = [
+  { key: 'activityClassification', label: 'تصنيف النشاط', question: 'ما تصنيف النشاط الصحيح لهذه المهمة؟' },
+  { key: 'activityType', label: 'نوع النشاط', question: 'ما نوع النشاط الصحيح؟' },
+  { key: 'activityDetails', label: 'تفاصيل النشاط', question: 'ما تفاصيل النشاط الصحيحة؟' },
+  { key: 'type', label: 'النوع', question: 'ما النوع الصحيح؟' },
+  { key: 'typeName', label: 'اسم النوع', question: 'ما اسم النوع الصحيح؟' },
+] as const;
+
+type CorrectionValueField = typeof CORRECTION_FIELDS[number]['key'];
+type CorrectionValues = Pick<TaxonomyRecord, CorrectionValueField>;
+
+const EMPTY_CORRECTION_VALUES: CorrectionValues = {
+  activityClassification: '',
+  activityType: '',
+  activityDetails: '',
+  type: '',
+  typeName: '',
+};
+
 function formatBytes(value?: number): string {
   if (!value || !Number.isFinite(value)) return '';
   return value >= 1024 * 1024
@@ -88,6 +107,9 @@ export default function TextTaskClassifier() {
   const correctionsRef = useRef<StoredTaskCorrection[]>([]);
   const [correctionTaskQuery, setCorrectionTaskQuery] = useState('');
   const [selectedCorrectionTask, setSelectedCorrectionTask] = useState<string | null>(null);
+  const [correctionStage, setCorrectionStage] = useState<'task' | 'fields' | 'review'>('task');
+  const [correctionStep, setCorrectionStep] = useState(0);
+  const [correctionDraft, setCorrectionDraft] = useState<CorrectionValues>({ ...EMPTY_CORRECTION_VALUES });
   const [correctionClassQuery, setCorrectionClassQuery] = useState('');
   const [savingCorrection, setSavingCorrection] = useState(false);
   const [memoryNotice, setMemoryNotice] = useState('');
@@ -309,35 +331,106 @@ export default function TextTaskClassifier() {
     }).slice(0, 8);
   }, [correctionTaskQuery, result]);
 
-  const correctionChoices = useMemo(() => {
-    const needle = normalizeAr(correctionClassQuery);
-    if (!needle || !taxonomy) return [];
-    const matches = taxonomy.filter((record) => normalizeAr([
-      record.matchPhrase,
-      record.activityClassification,
-      record.activityType,
-      record.activityDetails,
-      record.type,
-      record.typeName,
-    ].join(' ')).includes(needle));
-    const priority = (record: TaxonomyRecord) => {
-      const typeName = normalizeAr(record.typeName);
-      const phrase = normalizeAr(record.matchPhrase);
-      const activityType = normalizeAr(record.activityType);
-      if (typeName === needle) return 0;
-      if (phrase === needle) return 1;
-      if (typeName.startsWith(needle)) return 2;
-      if (activityType.startsWith(needle)) return 3;
-      if (phrase.startsWith(needle)) return 4;
-      return 5;
-    };
-    return matches.sort((left, right) => priority(left) - priority(right)).slice(0, 8);
-  }, [correctionClassQuery, taxonomy]);
+  const currentCorrectionField = CORRECTION_FIELDS[correctionStep];
 
-  const confirmCorrection = async (record: TaxonomyRecord) => {
+  const correctionChoices = useMemo(() => {
+    if (!taxonomy || correctionStage !== 'fields' || !currentCorrectionField) return [];
+    const needle = normalizeAr(correctionClassQuery);
+    const counts = new Map<string, { value: string; count: number; key: string }>();
+
+    for (const record of taxonomy) {
+      const value = record[currentCorrectionField.key].trim();
+      const key = normalizeAr(value);
+      if (!value || !key) continue;
+      const existing = counts.get(key);
+      counts.set(key, existing
+        ? { ...existing, count: existing.count + 1 }
+        : { value, count: 1, key });
+    }
+
+    return Array.from(counts.values())
+      .filter((item) => !needle || item.key.includes(needle))
+      .sort((left, right) => right.count - left.count || left.value.localeCompare(right.value, 'ar'))
+      .slice(0, 10);
+  }, [taxonomy, correctionStage, currentCorrectionField, correctionClassQuery]);
+
+  const startCorrection = (taskName: string) => {
+    const cleanTaskName = taskName.trim();
+    if (!cleanTaskName || !taxonomy?.length) return;
+    setSelectedCorrectionTask(cleanTaskName);
+    setCorrectionTaskQuery(cleanTaskName);
+    setCorrectionDraft({ ...EMPTY_CORRECTION_VALUES });
+    setCorrectionStep(0);
+    setCorrectionClassQuery('');
+    setCorrectionStage('fields');
+    setMemoryNotice('');
+  };
+
+  const acceptCorrectionField = (value = correctionClassQuery.trim()) => {
+    const field = CORRECTION_FIELDS[correctionStep];
+    if (!field || !selectedCorrectionTask) return;
+
+    const nextDraft = { ...correctionDraft, [field.key]: value.trim() };
+    setCorrectionDraft(nextDraft);
+
+    if (correctionStep < CORRECTION_FIELDS.length - 1) {
+      const nextField = CORRECTION_FIELDS[correctionStep + 1];
+      setCorrectionStep(correctionStep + 1);
+      setCorrectionClassQuery(nextDraft[nextField.key]);
+      return;
+    }
+
+    setCorrectionClassQuery('');
+    setCorrectionStage('review');
+  };
+
+  const goBackCorrection = () => {
+    if (correctionStage === 'review') {
+      const lastIndex = CORRECTION_FIELDS.length - 1;
+      setCorrectionStage('fields');
+      setCorrectionStep(lastIndex);
+      setCorrectionClassQuery(correctionDraft[CORRECTION_FIELDS[lastIndex].key]);
+      return;
+    }
+
+    if (correctionStep > 0) {
+      const previousField = CORRECTION_FIELDS[correctionStep - 1];
+      setCorrectionStep(correctionStep - 1);
+      setCorrectionClassQuery(correctionDraft[previousField.key]);
+      return;
+    }
+
+    setCorrectionStage('task');
+    setSelectedCorrectionTask(null);
+    setCorrectionTaskQuery(selectedCorrectionTask || '');
+    setCorrectionClassQuery('');
+  };
+
+  const editCorrectionField = (index: number) => {
+    const field = CORRECTION_FIELDS[index];
+    setCorrectionStage('fields');
+    setCorrectionStep(index);
+    setCorrectionClassQuery(correctionDraft[field.key]);
+  };
+
+  const cancelCorrection = () => {
+    setSelectedCorrectionTask(null);
+    setCorrectionStage('task');
+    setCorrectionStep(0);
+    setCorrectionDraft({ ...EMPTY_CORRECTION_VALUES });
+    setCorrectionClassQuery('');
+    setMemoryNotice('');
+  };
+
+  const confirmCorrection = async () => {
     if (!selectedCorrectionTask) return;
     setSavingCorrection(true);
     setMemoryNotice('');
+
+    const record: TaxonomyRecord = {
+      matchPhrase: selectedCorrectionTask,
+      ...correctionDraft,
+    };
     const key = taskCorrectionKey(selectedCorrectionTask);
     const saved = await saveTaskCorrection(selectedCorrectionTask, record);
     if (!saved) {
@@ -345,6 +438,7 @@ export default function TextTaskClassifier() {
       setSavingCorrection(false);
       return;
     }
+
     const nextCorrection: StoredTaskCorrection = {
       key,
       taskName: selectedCorrectionTask,
@@ -358,9 +452,12 @@ export default function TextTaskClassifier() {
     correctionsRef.current = next;
     setCorrections(next);
     setResult((current) => current ? applyTaskCorrections(current, next) : current);
-    setMemoryNotice('تم حفظ تصحيحك محليًا. سيُستخدم تلقائيًا مع نفس اسم المهمة في المرات القادمة.');
-    setCorrectionTaskQuery('');
+    setMemoryNotice('تم حفظ التصحيح محليًا. سيُستخدم تلقائيًا عند ظهور نفس اسم المهمة مستقبلًا.');
     setSelectedCorrectionTask(null);
+    setCorrectionTaskQuery('');
+    setCorrectionStage('task');
+    setCorrectionStep(0);
+    setCorrectionDraft({ ...EMPTY_CORRECTION_VALUES });
     setCorrectionClassQuery('');
     setSavingCorrection(false);
   };
@@ -521,104 +618,165 @@ export default function TextTaskClassifier() {
         </div>
       )}
 
-      {result && (
-        <section className="w-text-learning" aria-label="ذاكرة التصحيحات المحلية">
-          <div className="w-text-learning-heading">
-            <div>
-              <strong>علّم Work Helper من تصحيحاتك</strong>
-              <span>اختَر المهمة، ثم ابحث عن التصنيف الصحيح من ملف المراجع.</span>
-            </div>
-            <span className="w-text-memory-count">{corrections.length.toLocaleString('ar-EG')} تصحيح محفوظ</span>
+      <section className="w-text-learning" aria-label="ذاكرة التصحيحات المحلية">
+        <div className="w-text-learning-heading">
+          <div>
+            <strong>علّم Work Helper تصنيف المهمة</strong>
+            <span>اكتب اسم المهمة، ثم أجب عن خمسة أسئلة منفصلة. راجع إجاباتك قبل الحفظ.</span>
           </div>
+          <span className="w-text-memory-count">{corrections.length.toLocaleString('ar-EG')} تصحيح محفوظ</span>
+        </div>
 
-          <label className="w-text-learning-label" htmlFor="correction-task-search">1. ابحث عن المهمة التي تريد تصحيحها</label>
-          <input
-            id="correction-task-search"
-            className="w-text-learning-input"
-            value={correctionTaskQuery}
-            onChange={(event) => {
-              setCorrectionTaskQuery(event.target.value);
-              setSelectedCorrectionTask(null);
-              setCorrectionClassQuery('');
-              setMemoryNotice('');
-            }}
-            placeholder="اكتب جزءًا من اسم المهمة…"
-            dir="rtl"
-          />
-          {taskMatches.length > 0 && !selectedCorrectionTask && (
-            <div className="w-text-learning-options">
-              {taskMatches.map((row) => (
-                <button
-                  type="button"
-                  key={taskCorrectionKey(row.taskName)}
-                  className="w-text-learning-option"
-                  onClick={() => {
-                    setSelectedCorrectionTask(row.taskName);
-                    setCorrectionTaskQuery(row.taskName);
-                    setCorrectionClassQuery('');
-                  }}
-                >
-                  <span>{row.taskName}</span>
-                  <small>{row.status === 'matched' ? 'مصنف' : row.status === 'review' ? 'يحتاج مراجعة' : 'بدون تطابق'}</small>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {selectedCorrectionTask && (
-            <>
-              <div className="w-text-selected-task">
-                <span>المهمة المختارة</span>
-                <strong>{selectedCorrectionTask}</strong>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCorrectionTask(null);
-                    setCorrectionClassQuery('');
-                  }}
-                >تغيير المهمة</button>
+        {correctionStage === 'task' && (
+          <>
+            <label className="w-text-learning-label" htmlFor="correction-task-search">الخطوة الأولى: اكتب اسم المهمة</label>
+            <input
+              id="correction-task-search"
+              className="w-text-learning-input"
+              value={correctionTaskQuery}
+              onChange={(event) => {
+                setCorrectionTaskQuery(event.target.value);
+                setMemoryNotice('');
+              }}
+              placeholder="اكتب اسم المهمة كاملًا أو الصقه هنا…"
+              dir="rtl"
+            />
+            {taskMatches.length > 0 && (
+              <div className="w-text-learning-options">
+                {taskMatches.map((row) => (
+                  <button
+                    type="button"
+                    key={taskCorrectionKey(row.taskName)}
+                    className="w-text-learning-option"
+                    onClick={() => startCorrection(row.taskName)}
+                  >
+                    <span>{row.taskName}</span>
+                    <small>{row.status === 'matched' ? 'مصنف حاليًا' : row.status === 'review' ? 'يحتاج مراجعة' : 'لم يجد تصنيفًا'}</small>
+                  </button>
+                ))}
               </div>
-              <label className="w-text-learning-label" htmlFor="correction-class-search">2. ابحث عن التصنيف الصحيح</label>
-              <input
-                id="correction-class-search"
-                className="w-text-learning-input"
-                value={correctionClassQuery}
-                onChange={(event) => setCorrectionClassQuery(event.target.value)}
-                placeholder="ابحث باسم النوع أو تفاصيل النشاط أو عبارة المرجع…"
-                dir="rtl"
-              />
-              {correctionChoices.length > 0 && (
+            )}
+            <div className="w-text-learning-actions">
+              <button
+                type="button"
+                className="w-text-learning-primary"
+                disabled={!correctionTaskQuery.trim() || !taxonomy?.length}
+                onClick={() => startCorrection(correctionTaskQuery)}
+              >ابدأ تعليم هذه المهمة</button>
+            </div>
+            {!taxonomy?.length && <p className="w-text-learning-empty">انتظر حتى يصبح ملف التصنيفات المرجعي جاهزًا.</p>}
+          </>
+        )}
+
+        {correctionStage === 'fields' && currentCorrectionField && selectedCorrectionTask && (
+          <>
+            <div className="w-text-learning-progress">
+              <div>
+                <strong>السؤال {correctionStep + 1} من {CORRECTION_FIELDS.length}</strong>
+                <span>{Math.round(((correctionStep + 1) / CORRECTION_FIELDS.length) * 100)}%</span>
+              </div>
+              <span className="w-text-learning-progress-track">
+                <span style={{ width: (((correctionStep + 1) / CORRECTION_FIELDS.length) * 100) + '%' }} />
+              </span>
+            </div>
+
+            <div className="w-text-selected-task">
+              <span>المهمة التي تتعلمها الأداة</span>
+              <strong>{selectedCorrectionTask}</strong>
+            </div>
+
+            <label className="w-text-learning-label" htmlFor="correction-field-answer">
+              {currentCorrectionField.question}
+            </label>
+            <input
+              id="correction-field-answer"
+              className="w-text-learning-input"
+              value={correctionClassQuery}
+              onChange={(event) => setCorrectionClassQuery(event.target.value)}
+              placeholder={'اكتب ' + currentCorrectionField.label + ' الصحيح…'}
+              dir="rtl"
+              autoComplete="off"
+            />
+
+            {correctionChoices.length > 0 && (
+              <div className="w-text-learning-suggestions">
+                <span>{correctionClassQuery.trim() ? 'اقتراحات من ملف التصنيفات' : 'قيم مستخدمة في ملف التصنيفات'}</span>
                 <div className="w-text-learning-options">
-                  {correctionChoices.map((record, index) => (
+                  {correctionChoices.map((item) => (
                     <button
                       type="button"
-                      key={taskCorrectionKey(record.matchPhrase + ' ' + record.typeName) + index}
-                      className="w-text-learning-option"
-                      disabled={savingCorrection}
-                      onClick={() => void confirmCorrection(record)}
+                      key={item.key}
+                      className={'w-text-learning-option' + (normalizeAr(correctionClassQuery) === item.key ? ' selected' : '')}
+                      onClick={() => setCorrectionClassQuery(item.value)}
                     >
-                      <strong>{record.typeName || record.activityType || record.activityClassification}</strong>
-                      <span>{[record.activityClassification, record.activityType, record.activityDetails].filter(Boolean).join(' · ')}</span>
-                      <small>احفظ هذا التصنيف كتصحيح مؤكد</small>
+                      <strong>{item.value}</strong>
+                      <small>موجود في المرجع {item.count.toLocaleString('ar-EG')} مرة</small>
                     </button>
                   ))}
                 </div>
-              )}
-              {correctionClassQuery && correctionChoices.length === 0 && (
-                <p className="w-text-learning-empty">مش لاقي تصنيفًا مطابقًا في ملف المراجع. جرّب كلمة مختلفة.</p>
-              )}
-            </>
-          )}
-
-          <div className="w-text-learning-footer">
-            <span>التصحيحات محفوظة في متصفحك فقط، ولا تُرسل إلى أي خدمة سحابية.</span>
-            {corrections.length > 0 && (
-              <button type="button" onClick={() => void clearMemory()}>مسح الذاكرة المحلية</button>
+              </div>
             )}
-          </div>
-          {memoryNotice && <p className="w-text-learning-notice" role="status">{memoryNotice}</p>}
-        </section>
-      )}
+
+            <p className="w-text-learning-empty">تقدر تختار اقتراحًا أو تكتب الإجابة بنفسك. لو الحقل لا ينطبق، استخدم «اتركه فارغًا».</p>
+            <div className="w-text-learning-actions">
+              <button type="button" className="w-text-learning-back" onClick={goBackCorrection}>السابق</button>
+              <button
+                type="button"
+                className="w-text-learning-primary"
+                disabled={!correctionClassQuery.trim()}
+                onClick={() => acceptCorrectionField()}
+              >اعتماد الإجابة والانتقال للسؤال التالي</button>
+              <button type="button" className="w-text-learning-skip" onClick={() => acceptCorrectionField('')}>اتركه فارغًا</button>
+              <button type="button" className="w-text-learning-cancel" onClick={cancelCorrection}>إلغاء التعليم</button>
+            </div>
+          </>
+        )}
+
+        {correctionStage === 'review' && selectedCorrectionTask && (
+          <>
+            <div className="w-text-learning-review-title">
+              <strong>راجع التصنيف قبل الحفظ</strong>
+              <span>لن تُحفظ أي إجابة إلا بعد ضغط زر التأكيد.</span>
+            </div>
+            <div className="w-text-learning-review-task">
+              <span>اسم المهمة</span>
+              <strong>{selectedCorrectionTask}</strong>
+            </div>
+            <div className="w-text-learning-review-list">
+              {CORRECTION_FIELDS.map((field, index) => (
+                <div className="w-text-learning-review-row" key={field.key}>
+                  <div>
+                    <span>{field.label}</span>
+                    <strong>{correctionDraft[field.key] || '— حقل فارغ —'}</strong>
+                  </div>
+                  <button type="button" onClick={() => editCorrectionField(index)}>تعديل</button>
+                </div>
+              ))}
+              <div className="w-text-learning-review-row">
+                <div>
+                  <span>نوع الحدث</span>
+                  <strong>فارغ دائمًا حسب تنسيق الملف</strong>
+                </div>
+              </div>
+            </div>
+            <div className="w-text-learning-actions">
+              <button type="button" className="w-text-learning-back" onClick={goBackCorrection}>رجوع</button>
+              <button type="button" className="w-text-learning-primary" disabled={savingCorrection} onClick={() => void confirmCorrection()}>
+                {savingCorrection ? 'جارٍ حفظ التصحيح…' : 'تأكيد وحفظ التصنيف'}
+              </button>
+              <button type="button" className="w-text-learning-cancel" disabled={savingCorrection} onClick={cancelCorrection}>إلغاء</button>
+            </div>
+          </>
+        )}
+
+        <div className="w-text-learning-footer">
+          <span>التصحيحات محفوظة في متصفحك فقط، ولا تُرسل إلى أي خدمة سحابية.</span>
+          {corrections.length > 0 && correctionStage === 'task' && (
+            <button type="button" onClick={() => void clearMemory()}>مسح الذاكرة المحلية</button>
+          )}
+        </div>
+        {memoryNotice && <p className="w-text-learning-notice" role="status">{memoryNotice}</p>}
+      </section>
 
       {error && <p className="w-text-error" role="alert">{error}</p>}
       {result?.warnings?.map((warning, index) => (
