@@ -312,14 +312,26 @@ export default function TextTaskClassifier() {
   const correctionChoices = useMemo(() => {
     const needle = normalizeAr(correctionClassQuery);
     if (!needle || !taxonomy) return [];
-    return taxonomy.filter((record) => normalizeAr([
+    const matches = taxonomy.filter((record) => normalizeAr([
       record.matchPhrase,
       record.activityClassification,
       record.activityType,
       record.activityDetails,
       record.type,
       record.typeName,
-    ].join(' ')).includes(needle)).slice(0, 8);
+    ].join(' ')).includes(needle));
+    const priority = (record: TaxonomyRecord) => {
+      const typeName = normalizeAr(record.typeName);
+      const phrase = normalizeAr(record.matchPhrase);
+      const activityType = normalizeAr(record.activityType);
+      if (typeName === needle) return 0;
+      if (phrase === needle) return 1;
+      if (typeName.startsWith(needle)) return 2;
+      if (activityType.startsWith(needle)) return 3;
+      if (phrase.startsWith(needle)) return 4;
+      return 5;
+    };
+    return matches.sort((left, right) => priority(left) - priority(right)).slice(0, 8);
   }, [correctionClassQuery, taxonomy]);
 
   const confirmCorrection = async (record: TaxonomyRecord) => {
