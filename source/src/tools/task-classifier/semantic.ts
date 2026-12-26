@@ -622,6 +622,19 @@ export async function classifyTasksSemantically(
     ].map(normalizeAr).join('\u001f'),
   }));
 
+  // Build a lightweight inverse-frequency model for hybrid retrieval. Rare,
+  // meaningful Arabic terms matter more than generic words shared by many rows.
+  const retrievalDocumentFrequency = new Map<string, number>();
+  for (const entry of indexed) {
+    for (const token of new Set([...entry.phraseTokens, ...entry.contextTokens])) {
+      retrievalDocumentFrequency.set(token, (retrievalDocumentFrequency.get(token) ?? 0) + 1);
+    }
+  }
+  const retrievalIdf = new Map<string, number>();
+  for (const [token, frequency] of retrievalDocumentFrequency) {
+    retrievalIdf.set(token, Math.log(1 + (indexed.length + 0.5) / (frequency + 0.5)));
+  }
+
   // Pass one preserves the user's original V:AA SEARCH rule.
   uniqueQueries.forEach((query, queryIndex) => {
     const matches = indexed.filter((entry) => entry.phrase && query.includes(entry.phrase));
@@ -718,29 +731,86 @@ export async function classifyTasksSemantically(
         const fallback = batchRows.get(comparisonText(query));
         if (!fallback) continue;
 
-        const ranked = referenceRecords.map((record, referenceIndex) => ({
-          record,
-          similarity: Math.max(0, dot(queryVectors[queryIndex] ?? [], referenceVectors[referenceIndex] ?? [])),
-          classKey: [
+        const queryText = query;
+        const queryTokens = tokens(queryText);
+        const queryGrams = trigrams(queryText);
+        const ranked = referenceRecords.map((record, referenceIndex) => {
+          const similarity = Math.max(0, dot(queryVectors[queryIndex] ?? [], referenceVectors[referenceIndex] ?? []));
+          const phrase = comparisonText(record.matchPhrase);
+          const phraseTokens = tokens(record.matchPhrase);
+          const contextTokens = tokens([
             record.activityClassification,
             record.activityType,
             record.activityDetails,
             record.type,
             record.typeName,
-          ].map(normalizeAr).join('\u001f'),
-        })).sort((left, right) => right.similarity - left.similarity);
+          ].join(' '));
+          const lexical = lexicalScore(queryTokens, phraseTokens, contextTokens, retrievalIdf);
+          const character = dice(queryGrams, trigrams(phrase));
+          const direct = Boolean(phrase && queryText.includes(phrase));
+          const retrievalScore = Math.min(
+            1,
+            similarity * 0.72 + lexical * 0.20 + character * 0.08 + (direct ? 0.12 : 0),
+          );
+          return {
+            record,
+            similarity,
+            retrievalScore,
+            classKey: [
+              record.activityClassification,
+              record.activityType,
+              record.activityDetails,
+              record.type,
+              record.typeName,
+            ].map(normalizeAr).join('\u001f'),
+            diversityKey: [
+              record.activityClassification,
+              record.activityType || record.typeName,
+            ].map(normalizeAr).join('\u001f'),
+          };
+        }).sort((left, right) =>
+          right.retrievalScore - left.retrievalScore ||
+          right.similarity - left.similarity
+        );
 
+        // Collapse identical output classes, then build a wider shortlist. First
+        // take the strongest representative from distinct operational families;
+        // only then fill remaining slots with the next best classes. This keeps
+        // one crowded category from hiding a valid alternative.
         const byClass = new Map<string, typeof ranked[number]>();
         for (const candidate of ranked) {
           if (!byClass.has(candidate.classKey)) byClass.set(candidate.classKey, candidate);
         }
-
-        const candidates = Array.from(byClass.values()).slice(0, 4).map((candidate, index) => ({
+        const classRanked = Array.from(byClass.values()).sort((left, right) =>
+          right.retrievalScore - left.retrievalScore ||
+          right.similarity - left.similarity
+        );
+        const chosen = new Set<string>();
+        const candidates: typeof classRanked = [];
+        const groupCounts = new Map<string, number>();
+        for (const candidate of classRanked) {
+          const count = groupCounts.get(candidate.diversityKey) ?? 0;
+          if (count === 0) {
+            candidates.push(candidate);
+            chosen.add(candidate.classKey);
+            groupCounts.set(candidate.diversityKey, 1);
+            if (candidates.length === 8) break;
+          }
+        }
+        if (candidates.length < 10) {
+          for (const candidate of classRanked) {
+            if (chosen.has(candidate.classKey)) continue;
+            candidates.push(candidate);
+            chosen.add(candidate.classKey);
+            if (candidates.length === 10) break;
+          }
+        }
+        const numberedCandidates = candidates.map((candidate, index) => ({
           ...candidate,
           id: 'C' + (index + 1),
         }));
 
-        const modelCandidates: LocalAiCandidate[] = candidates.map((candidate) => ({
+        const modelCandidates: LocalAiCandidate[] = numberedCandidates.map((candidate) => ({
           id: candidate.id,
           matchPhrase: candidate.record.matchPhrase,
           activityClassification: candidate.record.activityClassification,
@@ -749,6 +819,7 @@ export async function classifyTasksSemantically(
           type: candidate.record.type,
           typeName: candidate.record.typeName,
           similarity: candidate.similarity,
+          retrievalScore: candidate.retrievalScore,
         }));
 
         localAiWork.push({
@@ -757,7 +828,7 @@ export async function classifyTasksSemantically(
             text: query,
             candidates: modelCandidates,
           },
-          candidates,
+          candidates: numberedCandidates,
           fallback,
         });
       }
