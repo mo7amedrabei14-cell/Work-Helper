@@ -2145,3 +2145,10 @@ html.v-swiss body {
   .w-stage > .w-upload:not(.w-embedpage) .w-sub { margin-block-start: 8px; }
   .w-stage > .w-upload:not(.w-embedpage) .w-card { padding: 14px; }
 }
+
+/* The processed mission sheet has four separate counters, including indirect beneficiaries. */
+@media (max-width: 700px) {
+  .w-embed .mission-sheet-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
