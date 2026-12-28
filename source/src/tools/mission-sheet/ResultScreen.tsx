@@ -26,6 +26,7 @@ export default function ResultScreen({ data, onReset }: Props) {
   const tasksRef = useCountUp(result.tasks);
   const servicesRef = useCountUp(result.services);
   const totalRef = useCountUp(result.total);
+  const indirectTotalRef = useCountUp(result.indirectTotal);
 
   const preview = result.rows.slice(0, PREVIEW_ROWS);
   const notes: string[] = [];
@@ -85,7 +86,7 @@ export default function ResultScreen({ data, onReset }: Props) {
         </div>
       </div>
 
-      <div className="stats rise">
+      <div className="stats rise mission-sheet-stats">
         <div className="stat">
           <div className="k">المهام</div>
           <div className="v num"><span ref={tasksRef}>{result.tasks}</span></div>
@@ -95,8 +96,12 @@ export default function ResultScreen({ data, onReset }: Props) {
           <div className="v num"><span ref={servicesRef}>{result.services}</span></div>
         </div>
         <div className="stat">
-          <div className="k">إجمالي المستفيدين</div>
+          <div className="k">إجمالي المستفيدين من الخدمات</div>
           <div className="v num"><span ref={totalRef}>{result.total}</span></div>
+        </div>
+        <div className="stat">
+          <div className="k">مستفيد غير مباشر</div>
+          <div className="v num"><span ref={indirectTotalRef}>{result.indirectTotal}</span></div>
         </div>
       </div>
 
@@ -109,6 +114,8 @@ export default function ResultScreen({ data, onReset }: Props) {
             <col style={{ width: 110 }} />
             <col />
             <col style={{ width: 104 }} />
+            <col style={{ width: 28 }} />
+            <col style={{ width: 130 }} />
           </colgroup>
           <thead>
             <tr>
@@ -126,6 +133,8 @@ export default function ResultScreen({ data, onReset }: Props) {
                 <td className="cnt num">{row.count}</td>
                 <td className="name">{row.name}</td>
                 <td className="date num">{row.date}</td>
+                <td className="reserved" aria-hidden="true"></td>
+                <td className="cnt num">{row.indirectBeneficiaries}</td>
               </tr>
             ))}
           </tbody>
