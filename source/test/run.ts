@@ -33,12 +33,72 @@ async function main() {
   assert.equal(result.tasks, 6, 'all sample missions should be counted');
   assert.equal(result.services, 12, 'each sample mission has two services');
   assert.equal(result.total, 177, 'beneficiary totals should be preserved');
-  assert.equal(result.rows.length, 12, 'each service should become a separate row');
+  assert.equal(result.rows.length, 12, 'each ordinary service should become a separate row');
+  assert.equal(result.indirectTotal, 0, 'ordinary sample services must not be counted as indirect beneficiaries');
 
   const matrix = toMatrix(result);
-  assert.equal(OUTPUT_COLUMNS.length, 6, 'output must preserve the six-column target layout');
-  assert.equal(matrix[1].length, 6);
+  assert.equal(OUTPUT_COLUMNS.length, 8, 'output must include the indirect-beneficiary column and its separator');
+  assert.equal(matrix[1].length, 8);
   assert.equal(matrix[1][1], '', 'the second output column must remain intentionally blank');
+  assert.equal(matrix[1][6], '', 'the separator before indirect beneficiaries must remain blank');
+  assert.equal(matrix[0][7], 'مستفيد غير مباشر');
+
+  // The special beneficiary category moves to its own final (leftmost in
+  // right-to-left Excel) column and is excluded from ordinary service totals.
+  const indirectExampleRows: unknown[][] = [
+    ['كود المهمة', 'تاريخ المهمة', 'اسم المهمة', 'تصنيف المستفيدين', 'عدد المستفيدين', 'تصنيف المستفيدين', 'عدد المستفيدين'],
+    ['2026 - M11268-1', '12/27/2026', 'استمارة مهمة تأمين مول - سيتي ستار', 'تقديم اسعافات اولية', 1, 'مستفيد غير مباشر', 4200],
+  ];
+  const indirectDetection = detect(indirectExampleRows);
+  assert.ok(indirectDetection.mapping, 'indirect beneficiary source headers should be detected');
+  const indirectResult = transform(indirectExampleRows, indirectDetection.mapping!);
+  assert.equal(indirectResult.rows.length, 1);
+  assert.equal(indirectResult.services, 1, 'indirect beneficiaries must not count as a service');
+  assert.equal(indirectResult.total, 1, 'ordinary service total must exclude indirect beneficiaries');
+  assert.equal(indirectResult.indirectTotal, 4200);
+  assert.deepEqual(toMatrix(indirectResult)[1], [
+    '2026 - M11268-1',
+    '',
+    'تقديم اسعافات اولية',
+    1,
+    'استمارة مهمة تأمين مول - سيتي ستار',
+    '12/27/2026',
+    '',
+    4200,
+  ], 'the output row must match the requested layout exactly');
+
+  // When a mission has multiple ordinary services, write its indirect count
+  // once only so a spreadsheet sum does not count the same people twice.
+  const multiServiceIndirectRows: unknown[][] = [
+    ['كود المهمة', 'تاريخ المهمة', 'اسم المهمة', 'تصنيف المستفيدين', 'عدد المستفيدين', 'تصنيف المستفيدين', 'عدد المستفيدين', 'تصنيف المستفيدين', 'عدد المستفيدين'],
+    ['MULTI-1', '13/27/2026', 'مهمة متعددة الخدمات', 'إسعاف أولي', 1, 'توزيع غذاء', 2, 'مستفيد غير مباشر', 4200],
+  ];
+  const multiServiceDetection = detect(multiServiceIndirectRows);
+  assert.ok(multiServiceDetection.mapping);
+  const multiServiceResult = transform(multiServiceIndirectRows, multiServiceDetection.mapping!);
+  assert.equal(multiServiceResult.rows.length, 2);
+  assert.deepEqual(
+    multiServiceResult.rows.map((row) => row.indirectBeneficiaries),
+    [4200, ''],
+    'indirect count must appear on one row per source mission only',
+  );
+  assert.equal(multiServiceResult.total, 3);
+  assert.equal(multiServiceResult.indirectTotal, 4200);
+
+  // An indirect-only mission is retained without being turned into a normal service.
+  const indirectOnlyRows: unknown[][] = [
+    ['كود المهمة', 'تاريخ المهمة', 'اسم المهمة', 'تصنيف المستفيدين', 'عدد المستفيدين'],
+    ['INDIRECT-ONLY', '14/01/2026', 'مهمة مستفيدين غير مباشرين فقط', 'مستفيد غير مباشر', 25],
+  ];
+  const indirectOnlyDetection = detect(indirectOnlyRows);
+  assert.ok(indirectOnlyDetection.mapping);
+  const indirectOnlyResult = transform(indirectOnlyRows, indirectOnlyDetection.mapping!);
+  assert.equal(indirectOnlyResult.rows.length, 1);
+  assert.equal(indirectOnlyResult.rows[0].service, '');
+  assert.equal(indirectOnlyResult.rows[0].count, '');
+  assert.equal(indirectOnlyResult.rows[0].indirectBeneficiaries, 25);
+  assert.equal(indirectOnlyResult.total, 0);
+  assert.equal(indirectOnlyResult.indirectTotal, 25);
 
   // Choose Beneficiary even when other tabs appear before it.
   const chosen = findSheetByName(
