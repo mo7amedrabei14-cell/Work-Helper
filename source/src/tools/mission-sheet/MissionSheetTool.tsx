@@ -66,6 +66,7 @@ export default function MissionSheetTool() {
           tasks: result.tasks,
           services: result.services,
           total: result.total,
+          indirectTotal: result.indirectTotal,
           skipped: result.skipped,
         },
       });
