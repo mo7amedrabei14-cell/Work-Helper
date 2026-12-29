@@ -212,6 +212,7 @@ export default function TextTaskClassifier() {
     );
 
     let timeout: number | null = null;
+    let lastReferenceStage = 'جارٍ تحميل ملف التصنيفات المرجعي…';
 
     const clearStageTimeout = () => {
       if (timeout !== null) {
@@ -223,10 +224,9 @@ export default function TextTaskClassifier() {
     const armStageTimeout = () => {
       clearStageTimeout();
       timeout = window.setTimeout(() => {
-        const stage = referenceStatus;
         fail(
           'توقفت قراءة ملف التصنيفات عن إرسال تحديثات لمدة دقيقتين. آخر مرحلة: ' +
-          stage +
+          lastReferenceStage +
           '. جرّب تحديث الصفحة؛ لو تكررت المشكلة سنفحص حجم الملف وقراءة أوراقه بدل إعادة تنزيل الموديل.',
         );
       }, TAXONOMY_STAGE_TIMEOUT_MS);
@@ -254,6 +254,7 @@ export default function TextTaskClassifier() {
           : message.stage === 'parsing'
             ? 'تم فتح أوراق Excel · جارٍ استخراج وتنظيم التصنيفات…'
             : 'جارٍ قراءة ورقة ' + (message.sheet || '') + ' · ' + (message.index || 0) + ' / ' + (message.total || 0);
+        lastReferenceStage = nextStatus;
         setReferenceStatus(nextStatus);
         armStageTimeout();
         return;
@@ -278,13 +279,15 @@ export default function TextTaskClassifier() {
 
     const loadReference = async () => {
       try {
-        setReferenceStatus('بنحمّل ملف التصنيفات المرجعي…');
+        lastReferenceStage = 'بنحمّل ملف التصنيفات المرجعي…';
+        setReferenceStatus(lastReferenceStage);
         const response = await fetch(taxonomyWorkbookUrl, { signal: controller.signal });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const bytes = await response.arrayBuffer();
         if (bytes.byteLength < 100) throw new Error('الملف المستلم فارغ أو غير صالح');
         if (!cancelled && !finished) {
-          setReferenceStatus('تم تحميل ' + formatBytes(bytes.byteLength) + ' · جارٍ تحليل الملف…');
+          lastReferenceStage = 'تم تحميل ' + formatBytes(bytes.byteLength) + ' · جارٍ تحليل الملف…';
+          setReferenceStatus(lastReferenceStage);
           armStageTimeout();
           worker.postMessage({ type: 'parse', bytes }, [bytes]);
         }
