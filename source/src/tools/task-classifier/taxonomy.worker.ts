@@ -4,7 +4,7 @@ import type { SheetTable } from '../../lib/excel';
 
 type TaxonomyWorkerRequest = { type: 'parse'; bytes: ArrayBuffer };
 type TaxonomyWorkerResponse =
-  | { type: 'status'; stage: 'reading' | 'converting'; sheet?: string; index?: number; total?: number }
+  | { type: 'status'; stage: 'reading' | 'converting' | 'parsing'; sheet?: string; index?: number; total?: number }
   | { type: 'result'; result: TaxonomyParseResult };
 
 const workerScope = self as unknown as {
@@ -12,7 +12,7 @@ const workerScope = self as unknown as {
   postMessage: (message: TaxonomyWorkerResponse) => void;
 };
 
-workerScope.addEventListener('message', (event) => {
+workerScope.addEventListener('message', async (event) => {
   try {
     workerScope.postMessage({ type: 'status', stage: 'reading' });
 
@@ -35,6 +35,9 @@ workerScope.addEventListener('message', (event) => {
         index: index + 1,
         total: names.length,
       });
+      // Yield between worksheets so progress reaches the page and a large
+      // workbook does not look frozen while each sheet is converted.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
       const worksheet = workbook.Sheets[name];
       if (!worksheet) continue;
@@ -46,6 +49,9 @@ workerScope.addEventListener('message', (event) => {
       });
       if (rows.length) sheets.push({ name, rows });
     }
+
+    workerScope.postMessage({ type: 'status', stage: 'parsing' });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
     workerScope.postMessage({
       type: 'result',
