@@ -30,7 +30,7 @@ type ModelProgress = {
 };
 
 type TaxonomyWorkerResponse =
-  | { type: 'status'; stage: 'reading' | 'converting'; sheet?: string; index?: number; total?: number }
+  | { type: 'status'; stage: 'reading' | 'converting' | 'parsing'; sheet?: string; index?: number; total?: number }
   | { type: 'result'; result: TaxonomyParseResult };
 
 type SemanticWorkerResponse =
@@ -46,6 +46,8 @@ const INITIAL_MODEL_PROGRESS: ModelProgress = {
   progress: null,
   message: 'بنجهز نموذج الفهم الدلالي',
 };
+
+const TAXONOMY_STAGE_TIMEOUT_MS = 120_000;
 
 const CORRECTION_FIELDS = [
   { key: 'activityClassification', label: 'تصنيف النشاط', question: 'ما تصنيف النشاط الصحيح لهذه المهمة؟' },
@@ -209,33 +211,56 @@ export default function TextTaskClassifier() {
       { type: 'module' },
     );
 
+    let timeout: number | null = null;
+
+    const clearStageTimeout = () => {
+      if (timeout !== null) {
+        window.clearTimeout(timeout);
+        timeout = null;
+      }
+    };
+
+    const armStageTimeout = () => {
+      clearStageTimeout();
+      timeout = window.setTimeout(() => {
+        const stage = referenceStatus;
+        fail(
+          'توقفت قراءة ملف التصنيفات عن إرسال تحديثات لمدة دقيقتين. آخر مرحلة: ' +
+          stage +
+          '. جرّب تحديث الصفحة؛ لو تكررت المشكلة سنفحص حجم الملف وقراءة أوراقه بدل إعادة تنزيل الموديل.',
+        );
+      }, TAXONOMY_STAGE_TIMEOUT_MS);
+    };
+
     const fail = (message: string) => {
       if (cancelled || finished) return;
       finished = true;
-      window.clearTimeout(timeout);
+      clearStageTimeout();
       controller.abort();
       setTaxonomyError(message);
       setLoadingReference(false);
       worker.terminate();
     };
 
-    const timeout = window.setTimeout(() => {
-      fail('تحميل أو قراءة ملف التصنيفات استغرق وقتًا أطول من الطبيعي. حدّث الصفحة؛ لو تكررت المشكلة راجع اتصالك وملف المرجع المنشور.');
-    }, 20000);
+    armStageTimeout();
 
     worker.onmessage = (event: MessageEvent<TaxonomyWorkerResponse>) => {
       if (cancelled || finished) return;
       const message = event.data;
 
       if (message.type === 'status') {
-        setReferenceStatus(message.stage === 'reading'
+        const nextStatus = message.stage === 'reading'
           ? 'تم تحميل الملف · جارٍ فتح ملف Excel…'
-          : 'جارٍ قراءة ورقة ' + (message.sheet || '') + ' · ' + (message.index || 0) + ' / ' + (message.total || 0));
+          : message.stage === 'parsing'
+            ? 'تم فتح أوراق Excel · جارٍ استخراج وتنظيم التصنيفات…'
+            : 'جارٍ قراءة ورقة ' + (message.sheet || '') + ' · ' + (message.index || 0) + ' / ' + (message.total || 0);
+        setReferenceStatus(nextStatus);
+        armStageTimeout();
         return;
       }
 
       finished = true;
-      window.clearTimeout(timeout);
+      clearStageTimeout();
       if (message.result.ok) {
         setTaxonomy(message.result.records);
         setTaxonomyError('');
@@ -260,6 +285,7 @@ export default function TextTaskClassifier() {
         if (bytes.byteLength < 100) throw new Error('الملف المستلم فارغ أو غير صالح');
         if (!cancelled && !finished) {
           setReferenceStatus('تم تحميل ' + formatBytes(bytes.byteLength) + ' · جارٍ تحليل الملف…');
+          armStageTimeout();
           worker.postMessage({ type: 'parse', bytes }, [bytes]);
         }
       } catch (error) {
@@ -272,7 +298,7 @@ export default function TextTaskClassifier() {
     void loadReference();
     return () => {
       cancelled = true;
-      window.clearTimeout(timeout);
+      clearStageTimeout();
       controller.abort();
       worker.terminate();
     };
