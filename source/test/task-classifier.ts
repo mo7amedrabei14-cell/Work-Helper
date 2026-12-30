@@ -52,6 +52,22 @@ assert.equal(matrix[1][6], 'تسليم معونات غذائية للأسر ال
 assert.equal(matrix.length, 6);
 console.log('Task-classification checks passed.');
 
+const reviewComponentSource = readFileSync('src/variants/swiss/TextTaskClassifier.tsx', 'utf8');
+const reviewStylesSource = readFileSync('src/variants/swiss/classification.css', 'utf8');
+assert.match(
+  reviewComponentSource,
+  /createPortal\(\(\s*<div className="w-embed w-text-review-portal">/,
+  'the review portal must keep the .w-embed styling scope after moving under document.body',
+);
+assert.match(
+  reviewStylesSource,
+  /\.w-embed\.w-text-review-portal\s*\{\s*display:\s*contents;/,
+  'the portal styling wrapper must not create a visible card or constrain the fixed overlay',
+);
+assert.match(reviewComponentSource, /setReviewOpen\(true\)/, 'classification must open the review workspace');
+console.log('Review portal visibility regression checks passed.');
+
+
 
 const correctionTaskName = 'استمارة مهمة توزيع معونات غذائية للأسر المتضررة "مفتوحة" اليوم ١٢٣';
 const correctionBaseName = 'توزيع معونات غذائية للأسر المتضررة';

@@ -958,3 +958,13 @@
     display: none;
   }
 }
+
+
+/*
+ * The review workspace is portalled directly under document.body. Retain the
+ * .w-embed ancestor required by the existing review selectors without creating
+ * the normal card box (width, padding, background, shadow).
+ */
+.w-embed.w-text-review-portal {
+  display: contents;
+}

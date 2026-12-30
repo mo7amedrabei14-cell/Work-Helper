@@ -679,7 +679,8 @@ export default function TextTaskClassifier() {
       )}
 
       {reviewOpen && result && originalResult && createPortal((
-        <div className="w-text-review-overlay">
+        <div className="w-embed w-text-review-portal">
+          <div className="w-text-review-overlay">
           <section
             className={'w-text-review' + (reviewFullscreen ? ' fullscreen' : '')}
             role="dialog"
@@ -821,6 +822,7 @@ export default function TextTaskClassifier() {
           )}
           <p className="w-text-review-footnote">التصحيحات تُقرأ من GitHub وتُحفظ على فرع main عبر GitHub Actions. ملف التصحيحات عام لأن المستودع Public. لا تُرسل أسماء المهام إلى خدمة خارجية للتصنيف؛ الحفظ ينقل فقط الصفوف التي عدّلتها إلى مستودعك.</p>
           </section>
+          </div>
         </div>
       ), document.body)}
 
