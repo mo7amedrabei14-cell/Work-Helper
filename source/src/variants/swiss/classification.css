@@ -801,3 +801,32 @@
   }
   .w-embed .w-text-review-cell { width: 160px; }
 }
+
+.w-embed .w-text-legacy-import {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 5px;
+}
+.w-embed .w-text-legacy-import span {
+  color: #6B654F;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.w-embed .w-text-legacy-import button {
+  min-height: 32px;
+  padding: 6px 9px;
+  border: 1px solid #D9C98D;
+  border-radius: 8px;
+  background: #FFFBEE;
+  color: #62572E;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.w-embed .w-text-legacy-import button:disabled {
+  opacity: .5;
+  cursor: wait;
+}

@@ -92,6 +92,88 @@ export async function loadTaskCorrections(): Promise<StoredTaskCorrection[]> {
     .filter((item): item is StoredTaskCorrection => item !== null);
 }
 
+const LEGACY_DB_NAME = 'work-helper-classifier-memory';
+const LEGACY_STORE_NAME = 'task-corrections';
+
+function openLegacyDatabase(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const request = indexedDB.open(LEGACY_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains(LEGACY_STORE_NAME)) {
+          database.createObjectStore(LEGACY_STORE_NAME, { keyPath: 'key' });
+        }
+      };
+      request.onsuccess = () => {
+        const database = request.result;
+        database.onversionchange = () => database.close();
+        resolve(database);
+      };
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/** One-time recovery path for corrections saved by the retired browser-only teacher. */
+export async function loadLegacyTaskCorrections(): Promise<StoredTaskCorrection[]> {
+  const database = await openLegacyDatabase();
+  if (!database || !database.objectStoreNames.contains(LEGACY_STORE_NAME)) return [];
+  try {
+    return await new Promise((resolve) => {
+      const transaction = database.transaction(LEGACY_STORE_NAME, 'readonly');
+      const request = transaction.objectStore(LEGACY_STORE_NAME).getAll();
+      request.onsuccess = () => resolve(
+        (Array.isArray(request.result) ? request.result : [])
+          .map(parseStoredCorrection)
+          .filter((item): item is StoredTaskCorrection => item !== null),
+      );
+      request.onerror = () => resolve([]);
+      transaction.onabort = () => resolve([]);
+    });
+  } catch {
+    return [];
+  } finally {
+    database.close();
+  }
+}
+
+/** Clear the retired local store only after the GitHub copy has been verified. */
+export async function clearLegacyTaskCorrections(): Promise<boolean> {
+  const database = await openLegacyDatabase();
+  if (!database) return true;
+  if (!database.objectStoreNames.contains(LEGACY_STORE_NAME)) {
+    database.close();
+    return true;
+  }
+
+  try {
+    return await new Promise((resolve) => {
+      const transaction = database.transaction(LEGACY_STORE_NAME, 'readwrite');
+      transaction.objectStore(LEGACY_STORE_NAME).clear();
+      transaction.oncomplete = () => {
+        database.close();
+        resolve(true);
+      };
+      transaction.onerror = () => {
+        database.close();
+        resolve(false);
+      };
+      transaction.onabort = () => {
+        database.close();
+        resolve(false);
+      };
+    });
+  } catch {
+    database.close();
+    return false;
+  }
+}
+
 /** Compare the AI output with the edited table and keep only rows with real cell changes. */
 export function buildTaskCorrections(
   original: ClassificationResult,

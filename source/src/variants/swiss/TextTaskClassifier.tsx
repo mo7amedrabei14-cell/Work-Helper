@@ -13,6 +13,8 @@ import type { LocalAiConnectionStatus } from '../../tools/task-classifier/ollama
 import {
   applyTaskCorrections,
   buildTaskCorrections,
+  clearLegacyTaskCorrections,
+  loadLegacyTaskCorrections,
   loadTaskCorrections,
   saveTaskCorrectionsToGitHub,
   type CorrectionFieldKey,
@@ -96,6 +98,7 @@ export default function TextTaskClassifier() {
   const [originalResult, setOriginalResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
   const [corrections, setCorrections] = useState<StoredTaskCorrection[]>([]);
+  const [legacyCorrections, setLegacyCorrections] = useState<StoredTaskCorrection[]>([]);
   const correctionsRef = useRef<StoredTaskCorrection[]>([]);
   const [correctionsLoading, setCorrectionsLoading] = useState(true);
   const [correctionsError, setCorrectionsError] = useState('');
@@ -115,10 +118,13 @@ export default function TextTaskClassifier() {
   useEffect(() => {
     let active = true;
     void loadTaskCorrections()
-      .then((loaded) => {
+      .then(async (loaded) => {
+        const legacy = await loadLegacyTaskCorrections();
         if (!active) return;
         correctionsRef.current = loaded;
         setCorrections(loaded);
+        const remoteKeys = new Set(loaded.map((item) => item.key));
+        setLegacyCorrections(legacy.filter((item) => !remoteKeys.has(item.key)));
         setCorrectionsError('');
       })
       .catch((loadError) => {
@@ -354,6 +360,43 @@ export default function TextTaskClassifier() {
       taskNames,
       taxonomy,
     });
+  };
+
+  const importLegacyCorrections = async () => {
+    if (!legacyCorrections.length) return;
+    if (!githubToken.trim()) {
+      setMemoryNotice('أدخل GitHub Token المحدود أولًا لترحيل التصحيحات القديمة.');
+      return;
+    }
+    setSavingCorrections(true);
+    setMemoryNotice('جارٍ ترحيل التصحيحات القديمة من هذا المتصفح إلى GitHub…');
+    setError('');
+    try {
+      await saveTaskCorrectionsToGitHub(
+        legacyCorrections,
+        githubToken,
+        (message) => setMemoryNotice(message),
+      );
+      const persisted = await loadTaskCorrections();
+      const persistedKeys = new Set(persisted.map((item) => item.key));
+      const missing = legacyCorrections.filter((item) => !persistedKeys.has(item.key));
+      if (missing.length) {
+        throw new Error('تم إرسال التصحيحات إلى GitHub، لكن قراءة الملف المحدث لم تكتمل بعد. احتفظ بالنسخة المحلية وأعد المحاولة لاحقًا.');
+      }
+      const next = new Map(persisted.map((item) => [item.key, item]));
+      correctionsRef.current = Array.from(next.values());
+      setCorrections(correctionsRef.current);
+      const cleared = await clearLegacyTaskCorrections();
+      if (cleared) setLegacyCorrections([]);
+      setMemoryNotice(
+        'تم ترحيل ' + legacyCorrections.length.toLocaleString('ar-EG') +
+        ' تصحيح قديم إلى GitHub' + (cleared ? ' ومسح النسخة المحلية القديمة.' : '. لم يتم مسح النسخة المحلية؛ يمكنك إعادة المحاولة بأمان.'),
+      );
+    } catch (migrationError) {
+      setError(migrationError instanceof Error ? migrationError.message : 'تعذر ترحيل التصحيحات القديمة.');
+    } finally {
+      setSavingCorrections(false);
+    }
   };
 
   const updateReviewCell = (rowIndex: number, field: CorrectionFieldKey, value: string) => {
@@ -613,6 +656,14 @@ export default function TextTaskClassifier() {
               {' '}
               <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">إنشاء Fine-grained Token</a>
             </p>
+            {legacyCorrections.length > 0 && (
+              <div className="w-text-legacy-import">
+                <span>وجدنا {legacyCorrections.length.toLocaleString('ar-EG')} تصحيح قديم من النظام السابق على هذا المتصفح.</span>
+                <button type="button" disabled={savingCorrections} onClick={() => void importLegacyCorrections()}>
+                  ترحيل التصحيحات القديمة إلى GitHub
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="w-text-review-toolbar">
