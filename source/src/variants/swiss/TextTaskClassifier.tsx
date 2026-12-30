@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import taxonomyWorkbookUrl from '../../tools/task-classifier/التصنيفات.xlsx?url';
 import { writeXlsx } from '../../lib/excel';
 import {
@@ -106,6 +107,10 @@ export default function TextTaskClassifier() {
   const [savingCorrections, setSavingCorrections] = useState(false);
   const [memoryNotice, setMemoryNotice] = useState('');
   const [reviewPage, setReviewPage] = useState(0);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewFullscreen, setReviewFullscreen] = useState(false);
+  const [reviewConfirmed, setReviewConfirmed] = useState(false);
+  const [excelDownloaded, setExcelDownloaded] = useState(false);
   const semanticWorkerRef = useRef<Worker | null>(null);
 
   const taskNames = useMemo(
@@ -136,6 +141,22 @@ export default function TextTaskClassifier() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!reviewOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingCorrections) setReviewOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [reviewOpen, savingCorrections]);
 
   // The model initializes and downloads as soon as this page opens, in a worker.
   // It no longer waits for the first classification click and does not block React.
@@ -169,6 +190,10 @@ export default function TextTaskClassifier() {
         setResult(applied);
         setOriginalResult(applied);
         setReviewPage(0);
+        setReviewOpen(true);
+        setReviewFullscreen(false);
+        setReviewConfirmed(false);
+        setExcelDownloaded(false);
         setMemoryNotice('');
         setWorking(false);
         setWorkProgress(null);
@@ -326,6 +351,9 @@ export default function TextTaskClassifier() {
     setError('');
     setResult(null);
     setOriginalResult(null);
+    setReviewOpen(false);
+    setReviewConfirmed(false);
+    setExcelDownloaded(false);
     setMemoryNotice('');
 
     if (correctionsLoading || correctionsError) {
@@ -423,6 +451,8 @@ export default function TextTaskClassifier() {
       };
     });
     setMemoryNotice('');
+    setReviewConfirmed(false);
+    setExcelDownloaded(false);
   };
 
   const confirmReview = async () => {
@@ -465,7 +495,13 @@ export default function TextTaskClassifier() {
       }
 
       setOriginalResult(result);
-      await download();
+      setReviewConfirmed(true);
+      setExcelDownloaded(false);
+      setMemoryNotice(
+        changes.corrections.length
+          ? 'تم اعتماد تعديلاتك وحفظها على GitHub. ملف Excel النهائي جاهز للتنزيل.'
+          : 'تم اعتماد التصنيف. لا توجد تعديلات جديدة للحفظ؛ ملف Excel النهائي جاهز للتنزيل.',
+      );
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'فشل حفظ التصحيحات على GitHub.');
     } finally {
@@ -496,6 +532,7 @@ export default function TextTaskClassifier() {
         highlightRows: getUncertainWorksheetRows(result),
         fileName: 'المهام_المصنفة_نصياً.xlsx',
       });
+      setExcelDownloaded(true);
     } catch {
       setError('ملف التصنيف مش اتعمل. حاول التنزيل مرة تانية.');
     } finally {
@@ -628,15 +665,50 @@ export default function TextTaskClassifier() {
           <span><b>{result.unmatched.toLocaleString('ar-EG')}</b> بدون تطابق</span>
         </div>
       )}
+      {result && originalResult && !reviewOpen && (
+        <div className="w-text-reopen-review">
+          <button type="button" className="w-cta" onClick={() => setReviewOpen(true)}>
+            فتح شاشة مراجعة التصنيفات
+          </button>
+          {reviewConfirmed && (
+            <button type="button" className="w-cta w-cta-secondary" onClick={() => void download()} disabled={downloading}>
+              {downloading ? 'بيجهز الملف…' : 'تحميل ملف Excel النهائي'}
+            </button>
+          )}
+        </div>
+      )}
 
-      {result && originalResult && (
-        <section className="w-text-review" aria-label="مراجعة نتائج تصنيف المهام">
+      {reviewOpen && result && originalResult && createPortal((
+        <div className="w-text-review-overlay">
+          <section
+            className={'w-text-review' + (reviewFullscreen ? ' fullscreen' : '')}
+            role="dialog"
+            aria-modal="true"
+            aria-label="مراجعة نتائج تصنيف المهام"
+            dir="rtl"
+          >
           <div className="w-text-review-heading">
             <div>
-              <strong>راجع كل التصنيفات وعدّل الجدول مباشرة</strong>
-              <span>كل الصفوف متاحة للمراجعة. اسم المهمة ثابت، وخانات التصنيف الخمس قابلة للتحرير. «نوع الحدث» يظل فارغًا دائمًا.</span>
+              <strong>مراجعة التصنيفات — {result.rows.length.toLocaleString('ar-EG')} مهمة</strong>
+              <span>عدّل الجدول كما تعدّل Excel. لن يتم إنشاء أو تنزيل أي ملف قبل اعتمادك النهائي.</span>
             </div>
-            <span className="w-text-memory-count">{corrections.length.toLocaleString('ar-EG')} تصحيح محفوظ على GitHub</span>
+            <div className="w-text-review-window-actions">
+              <span className="w-text-memory-count">{corrections.length.toLocaleString('ar-EG')} تصحيح محفوظ على GitHub</span>
+              <button
+                type="button"
+                className="w-text-review-window-button"
+                onClick={() => setReviewFullscreen((value) => !value)}
+                aria-label={reviewFullscreen ? 'العودة إلى النافذة' : 'ملء الشاشة'}
+                title={reviewFullscreen ? 'العودة إلى النافذة' : 'ملء الشاشة'}
+              >{reviewFullscreen ? 'تصغير النافذة' : 'ملء الشاشة'}</button>
+              <button
+                type="button"
+                className="w-text-review-window-button close"
+                onClick={() => setReviewOpen(false)}
+                aria-label="إغلاق شاشة المراجعة"
+                title="إغلاق"
+              >إغلاق</button>
+            </div>
           </div>
 
           <div className="w-text-github-token">
@@ -717,24 +789,42 @@ export default function TextTaskClassifier() {
           </div>
 
           <div className="w-text-review-actions">
-            <button
-              type="button"
-              className="w-cta"
-              onClick={() => void confirmReview()}
-              disabled={savingCorrections || downloading || Boolean(changeSummary.conflicts.length)}
-            >
-              {savingCorrections ? 'جارٍ حفظ التصحيحات على GitHub…' : downloading ? 'بيجهز ملف Excel…' : 'تأكيد التصنيفات وحفظ التعديلات وتحميل Excel'}
-            </button>
+            {!reviewConfirmed ? (
+              <button
+                type="button"
+                className="w-cta"
+                onClick={() => void confirmReview()}
+                disabled={savingCorrections || downloading || Boolean(changeSummary.conflicts.length)}
+              >
+                {savingCorrections ? 'جارٍ حفظ التصحيحات على GitHub…' : 'اعتماد التعديلات وحفظها'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="w-cta"
+                onClick={() => void download()}
+                disabled={downloading}
+              >
+                {downloading ? 'بيجهز ملف Excel…' : excelDownloaded ? 'تنزيل ملف Excel النهائي مرة أخرى' : 'تم التأكيد — تحميل ملف Excel النهائي'}
+              </button>
+            )}
+            {reviewConfirmed && (
+              <button type="button" className="w-text-review-window-button" onClick={() => setReviewOpen(false)}>
+                إغلاق شاشة المراجعة
+              </button>
+            )}
           </div>
           {memoryNotice && <p className="w-text-learning-notice" role="status">{memoryNotice}</p>}
+          {error && <p className="w-text-error" role="alert">{error}</p>}
           {changeSummary.conflicts.length > 0 && (
             <p className="w-text-error" role="alert">هناك تصنيفات متعارضة لاسم المهمة نفسه. وحّد الصفوف المتكررة قبل التأكيد.</p>
           )}
           <p className="w-text-review-footnote">التصحيحات تُقرأ من GitHub وتُحفظ على فرع main عبر GitHub Actions. ملف التصحيحات عام لأن المستودع Public. لا تُرسل أسماء المهام إلى خدمة خارجية للتصنيف؛ الحفظ ينقل فقط الصفوف التي عدّلتها إلى مستودعك.</p>
-        </section>
-      )}
+          </section>
+        </div>
+      ), document.body)}
 
-      {error && <p className="w-text-error" role="alert">{error}</p>}
+      {error && !reviewOpen && <p className="w-text-error" role="alert">{error}</p>}
       {result?.warnings?.map((warning, index) => (
         <p className="w-text-error" role="status" key={index}>تنبيه من المساعد المحلي: {warning}</p>
       ))}
