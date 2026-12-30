@@ -10,13 +10,12 @@ import {
   type TaxonomyParseResult,
 } from '../../tools/task-classifier/classify';
 import type { LocalAiConnectionStatus } from '../../tools/task-classifier/ollama';
-import { normalizeAr } from '../../lib/normalize';
 import {
   applyTaskCorrections,
-  clearTaskCorrections,
+  buildTaskCorrections,
   loadTaskCorrections,
-  saveTaskCorrection,
-  taskCorrectionKey,
+  saveTaskCorrectionsToGitHub,
+  type CorrectionFieldKey,
   type StoredTaskCorrection,
 } from '../../tools/task-classifier/corrections';
 
@@ -49,24 +48,14 @@ const INITIAL_MODEL_PROGRESS: ModelProgress = {
 
 const TAXONOMY_STAGE_TIMEOUT_MS = 120_000;
 
-const CORRECTION_FIELDS = [
-  { key: 'activityClassification', label: 'تصنيف النشاط', question: 'ما تصنيف النشاط الصحيح لهذه المهمة؟' },
-  { key: 'activityType', label: 'نوع النشاط', question: 'ما نوع النشاط الصحيح؟' },
-  { key: 'activityDetails', label: 'تفاصيل النشاط', question: 'ما تفاصيل النشاط الصحيحة؟' },
-  { key: 'type', label: 'النوع', question: 'ما النوع الصحيح؟' },
-  { key: 'typeName', label: 'اسم النوع', question: 'ما اسم النوع الصحيح؟' },
-] as const;
-
-type CorrectionValueField = typeof CORRECTION_FIELDS[number]['key'];
-type CorrectionValues = Pick<TaxonomyRecord, CorrectionValueField>;
-
-const EMPTY_CORRECTION_VALUES: CorrectionValues = {
-  activityClassification: '',
-  activityType: '',
-  activityDetails: '',
-  type: '',
-  typeName: '',
-};
+const EDITABLE_FIELDS: { key: CorrectionFieldKey; label: string }[] = [
+  { key: 'activityClassification', label: 'تصنيف النشاط' },
+  { key: 'activityType', label: 'نوع النشاط' },
+  { key: 'activityDetails', label: 'تفاصيل النشاط' },
+  { key: 'type', label: 'النوع' },
+  { key: 'typeName', label: 'اسم النوع' },
+];
+const REVIEW_PAGE_SIZE = 50;
 
 function formatBytes(value?: number): string {
   if (!value || !Number.isFinite(value)) return '';
@@ -104,17 +93,16 @@ export default function TextTaskClassifier() {
   const [workProgress, setWorkProgress] = useState<{ stage: 'matching' | 'reference-cache' | 'reference-index' | 'embedding' | 'reasoning'; done: number; total: number } | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [result, setResult] = useState<ClassificationResult | null>(null);
+  const [originalResult, setOriginalResult] = useState<ClassificationResult | null>(null);
   const [error, setError] = useState('');
   const [corrections, setCorrections] = useState<StoredTaskCorrection[]>([]);
   const correctionsRef = useRef<StoredTaskCorrection[]>([]);
-  const [correctionTaskQuery, setCorrectionTaskQuery] = useState('');
-  const [selectedCorrectionTask, setSelectedCorrectionTask] = useState<string | null>(null);
-  const [correctionStage, setCorrectionStage] = useState<'task' | 'fields' | 'review'>('task');
-  const [correctionStep, setCorrectionStep] = useState(0);
-  const [correctionDraft, setCorrectionDraft] = useState<CorrectionValues>({ ...EMPTY_CORRECTION_VALUES });
-  const [correctionClassQuery, setCorrectionClassQuery] = useState('');
-  const [savingCorrection, setSavingCorrection] = useState(false);
+  const [correctionsLoading, setCorrectionsLoading] = useState(true);
+  const [correctionsError, setCorrectionsError] = useState('');
+  const [githubToken, setGithubToken] = useState('');
+  const [savingCorrections, setSavingCorrections] = useState(false);
   const [memoryNotice, setMemoryNotice] = useState('');
+  const [reviewPage, setReviewPage] = useState(0);
   const semanticWorkerRef = useRef<Worker | null>(null);
 
   const taskNames = useMemo(
@@ -122,14 +110,24 @@ export default function TextTaskClassifier() {
     [taskText],
   );
 
-  // Confirmed corrections are private to this browser profile and load from IndexedDB.
+  // Confirmed corrections are read from the shared JSON file on GitHub main.
+  // No correction record is stored in IndexedDB, localStorage, or sessionStorage.
   useEffect(() => {
     let active = true;
-    void loadTaskCorrections().then((loaded) => {
-      if (!active) return;
-      correctionsRef.current = loaded;
-      setCorrections(loaded);
-    });
+    void loadTaskCorrections()
+      .then((loaded) => {
+        if (!active) return;
+        correctionsRef.current = loaded;
+        setCorrections(loaded);
+        setCorrectionsError('');
+      })
+      .catch((loadError) => {
+        if (!active) return;
+        setCorrectionsError(loadError instanceof Error ? loadError.message : 'تعذر تحميل ذاكرة التصحيحات من GitHub.');
+      })
+      .finally(() => {
+        if (active) setCorrectionsLoading(false);
+      });
     return () => { active = false; };
   }, []);
 
@@ -161,7 +159,11 @@ export default function TextTaskClassifier() {
         return;
       }
       if (message.type === 'result') {
-        setResult(applyTaskCorrections(message.result, correctionsRef.current));
+        const applied = applyTaskCorrections(message.result, correctionsRef.current);
+        setResult(applied);
+        setOriginalResult(applied);
+        setReviewPage(0);
+        setMemoryNotice('');
         setWorking(false);
         setWorkProgress(null);
         return;
@@ -317,7 +319,13 @@ export default function TextTaskClassifier() {
   const classify = () => {
     setError('');
     setResult(null);
+    setOriginalResult(null);
+    setMemoryNotice('');
 
+    if (correctionsLoading || correctionsError) {
+      setError(correctionsError || 'جارٍ تحميل ذاكرة التصحيحات من GitHub. حاول بعد اكتمال التحميل.');
+      return;
+    }
     if (!taskNames.length) {
       setError('الصق أسماء المهام، كل مهمة في سطر منفصل.');
       return;
@@ -348,160 +356,90 @@ export default function TextTaskClassifier() {
     });
   };
 
-  const taskMatches = useMemo(() => {
-    const needle = normalizeAr(correctionTaskQuery);
-    if (!needle || !result) return [];
-    const seen = new Set<string>();
-    return result.rows.filter((row) => {
-      const key = taskCorrectionKey(row.taskName);
-      if (!normalizeAr(row.taskName).includes(needle) || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }).slice(0, 8);
-  }, [correctionTaskQuery, result]);
+  const updateReviewCell = (rowIndex: number, field: CorrectionFieldKey, value: string) => {
+    setResult((current) => {
+      if (!current) return current;
+      const rows = current.rows.slice();
+      const row = rows[rowIndex];
+      if (!row) return current;
 
-  const currentCorrectionField = CORRECTION_FIELDS[correctionStep];
-
-  const correctionChoices = useMemo(() => {
-    if (!taxonomy || correctionStage !== 'fields' || !currentCorrectionField) return [];
-    const needle = normalizeAr(correctionClassQuery);
-    const counts = new Map<string, { value: string; count: number; key: string }>();
-
-    for (const record of taxonomy) {
-      const value = record[currentCorrectionField.key].trim();
-      const key = normalizeAr(value);
-      if (!value || !key) continue;
-      const existing = counts.get(key);
-      counts.set(key, existing
-        ? { ...existing, count: existing.count + 1 }
-        : { value, count: 1, key });
-    }
-
-    return Array.from(counts.values())
-      .filter((item) => !needle || item.key.includes(needle))
-      .sort((left, right) => right.count - left.count || left.value.localeCompare(right.value, 'ar'))
-      .slice(0, 10);
-  }, [taxonomy, correctionStage, currentCorrectionField, correctionClassQuery]);
-
-  const startCorrection = (taskName: string) => {
-    const cleanTaskName = taskName.trim();
-    if (!cleanTaskName || !taxonomy?.length) return;
-    setSelectedCorrectionTask(cleanTaskName);
-    setCorrectionTaskQuery(cleanTaskName);
-    setCorrectionDraft({ ...EMPTY_CORRECTION_VALUES });
-    setCorrectionStep(0);
-    setCorrectionClassQuery('');
-    setCorrectionStage('fields');
+      rows[rowIndex] = {
+        ...row,
+        [field]: value,
+        eventType: '',
+        score: 1,
+        status: 'matched',
+        matchedType: field === 'typeName' ? value : row.matchedType,
+      };
+      return {
+        ...current,
+        rows,
+        matched: rows.filter((item) => item.status === 'matched').length,
+        needsReview: rows.filter((item) => item.status === 'review').length,
+        unmatched: rows.filter((item) => item.status === 'unmatched').length,
+      };
+    });
     setMemoryNotice('');
   };
 
-  const acceptCorrectionField = (value = correctionClassQuery.trim()) => {
-    const field = CORRECTION_FIELDS[correctionStep];
-    if (!field || !selectedCorrectionTask) return;
+  const confirmReview = async () => {
+    if (!result || !originalResult) return;
+    const changes = buildTaskCorrections(originalResult, result);
 
-    const nextDraft = { ...correctionDraft, [field.key]: value.trim() };
-    setCorrectionDraft(nextDraft);
-
-    if (correctionStep < CORRECTION_FIELDS.length - 1) {
-      const nextField = CORRECTION_FIELDS[correctionStep + 1];
-      setCorrectionStep(correctionStep + 1);
-      setCorrectionClassQuery(nextDraft[nextField.key]);
+    if (changes.conflicts.length) {
+      setError(
+        'وجدت مهام متكررة لها نفس المفتاح لكن بتصنيفات نهائية مختلفة. وحّد تصنيف الصفوف المتكررة أولًا: ' +
+        changes.conflicts.slice(0, 5).join('، '),
+      );
+      return;
+    }
+    if (changes.corrections.length && !githubToken.trim()) {
+      setMemoryNotice('عدّلت ' + changes.corrections.length.toLocaleString('ar-EG') +
+        ' مهمة. أدخل GitHub Token المحدود أدناه لحفظ التصحيحات على main.');
       return;
     }
 
-    setCorrectionClassQuery('');
-    setCorrectionStage('review');
-  };
-
-  const goBackCorrection = () => {
-    if (correctionStage === 'review') {
-      const lastIndex = CORRECTION_FIELDS.length - 1;
-      setCorrectionStage('fields');
-      setCorrectionStep(lastIndex);
-      setCorrectionClassQuery(correctionDraft[CORRECTION_FIELDS[lastIndex].key]);
-      return;
-    }
-
-    if (correctionStep > 0) {
-      const previousField = CORRECTION_FIELDS[correctionStep - 1];
-      setCorrectionStep(correctionStep - 1);
-      setCorrectionClassQuery(correctionDraft[previousField.key]);
-      return;
-    }
-
-    setCorrectionStage('task');
-    setSelectedCorrectionTask(null);
-    setCorrectionTaskQuery(selectedCorrectionTask || '');
-    setCorrectionClassQuery('');
-  };
-
-  const editCorrectionField = (index: number) => {
-    const field = CORRECTION_FIELDS[index];
-    setCorrectionStage('fields');
-    setCorrectionStep(index);
-    setCorrectionClassQuery(correctionDraft[field.key]);
-  };
-
-  const cancelCorrection = () => {
-    setSelectedCorrectionTask(null);
-    setCorrectionStage('task');
-    setCorrectionStep(0);
-    setCorrectionDraft({ ...EMPTY_CORRECTION_VALUES });
-    setCorrectionClassQuery('');
+    setSavingCorrections(true);
+    setError('');
     setMemoryNotice('');
-  };
+    try {
+      if (changes.corrections.length) {
+        await saveTaskCorrectionsToGitHub(
+          changes.corrections,
+          githubToken,
+          (message) => setMemoryNotice(message),
+        );
+        const saved = await loadTaskCorrections();
+        correctionsRef.current = saved;
+        setCorrections(saved);
+        setMemoryNotice(
+          'تم حفظ ' + changes.corrections.length.toLocaleString('ar-EG') +
+          ' تصحيحًا (' + changes.changedCellCount.toLocaleString('ar-EG') +
+          ' خلية معدّلة) في ملف GitHub على main.',
+        );
+      } else {
+        setMemoryNotice('لا توجد تغييرات جديدة عن نتيجة الذكاء الاصطناعي أو التصحيحات السابقة.');
+      }
 
-  const confirmCorrection = async () => {
-    if (!selectedCorrectionTask) return;
-    setSavingCorrection(true);
-    setMemoryNotice('');
-
-    const record: TaxonomyRecord = {
-      matchPhrase: selectedCorrectionTask,
-      ...correctionDraft,
-    };
-    const key = taskCorrectionKey(selectedCorrectionTask);
-    const saved = await saveTaskCorrection(selectedCorrectionTask, record);
-    if (!saved) {
-      setMemoryNotice('تعذر حفظ التصحيح في قاعدة البيانات المحلية لهذا المتصفح.');
-      setSavingCorrection(false);
-      return;
+      setOriginalResult(result);
+      await download();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'فشل حفظ التصحيحات على GitHub.');
+    } finally {
+      setSavingCorrections(false);
     }
-
-    const nextCorrection: StoredTaskCorrection = {
-      key,
-      taskName: selectedCorrectionTask,
-      record,
-      updatedAt: Date.now(),
-    };
-    const next = [
-      ...correctionsRef.current.filter((item) => item.key !== key),
-      nextCorrection,
-    ];
-    correctionsRef.current = next;
-    setCorrections(next);
-    setResult((current) => current ? applyTaskCorrections(current, next) : current);
-    setMemoryNotice('تم حفظ التصحيح محليًا. سيُستخدم تلقائيًا عند ظهور نفس اسم المهمة مستقبلًا.');
-    setSelectedCorrectionTask(null);
-    setCorrectionTaskQuery('');
-    setCorrectionStage('task');
-    setCorrectionStep(0);
-    setCorrectionDraft({ ...EMPTY_CORRECTION_VALUES });
-    setCorrectionClassQuery('');
-    setSavingCorrection(false);
   };
 
-  const clearMemory = async () => {
-    if (!window.confirm('هل تريد مسح كل التصحيحات التي حفظتها على هذا المتصفح؟')) return;
-    const cleared = await clearTaskCorrections();
-    if (!cleared) {
-      setMemoryNotice('تعذر مسح ذاكرة التصحيحات المحلية.');
-      return;
-    }
-    correctionsRef.current = [];
-    setCorrections([]);
-    setMemoryNotice('تم مسح ذاكرة التصحيحات. نتائج الملف الحالي لن تتغير.');
-  };
+  const changeSummary = useMemo(
+    () => result && originalResult
+      ? buildTaskCorrections(originalResult, result)
+      : { corrections: [], conflicts: [], changedCellCount: 0 },
+    [originalResult, result],
+  );
+  const pageCount = Math.max(1, Math.ceil((result?.rows.length ?? 0) / REVIEW_PAGE_SIZE));
+  const pageRows = result
+    ? result.rows.slice(reviewPage * REVIEW_PAGE_SIZE, (reviewPage + 1) * REVIEW_PAGE_SIZE)
+    : [];
 
   const download = async () => {
     if (!result) return;
@@ -528,7 +466,7 @@ export default function TextTaskClassifier() {
   const workLabel = workProgress?.stage === 'reasoning'
     ? 'مراجعة الحالات غير المؤكدة بواسطة Qwen3.5 4B محليًا'
     : workProgress?.stage === 'reference-cache'
-    ? 'تحميل الفهرس الدلالي المحفوظ من قاعدة البيانات المحلية'
+    ? 'تحميل الفهرس الدلالي المحفوظ محليًا'
     : workProgress?.stage === 'reference-index'
       ? 'إنشاء الفهرس الدلالي لأول مرة وحفظه محليًا'
       : workProgress?.stage === 'embedding'
@@ -536,6 +474,8 @@ export default function TextTaskClassifier() {
         : 'مقارنة المهام بجميع التصنيفات المرجعية';
 
   const canClassify = !working &&
+    !correctionsLoading &&
+    !correctionsError &&
     !loadingReference &&
     Boolean(taxonomy?.length) &&
     modelStatus.phase === 'ready' &&
@@ -550,6 +490,14 @@ export default function TextTaskClassifier() {
           : taxonomy
             ? 'ملف التصنيفات جاهز · ' + taxonomy.length.toLocaleString('ar-EG') + ' مرجع'
             : taxonomyError}
+      </div>
+      <div className="w-text-reference" role="status" aria-live="polite">
+        <span className={'w-text-dot' + (!correctionsLoading && !correctionsError ? ' ready' : correctionsError ? ' error' : '')} />
+        {correctionsLoading
+          ? 'جارٍ تحميل ذاكرة التصحيحات من GitHub…'
+          : correctionsError
+            ? correctionsError
+            : 'ذاكرة GitHub جاهزة · ' + corrections.length.toLocaleString('ar-EG') + ' تصحيح محفوظ'}
       </div>
 
       <div className="w-text-local-ai" role="status" aria-live="polite">
@@ -602,6 +550,8 @@ export default function TextTaskClassifier() {
         onChange={(event) => {
           setTaskText(event.target.value);
           setResult(null);
+          setOriginalResult(null);
+          setMemoryNotice('');
           setError('');
         }}
         placeholder={'الصق أسماء المهام هنا…\nكل مهمة في سطر منفصل، وسيتم الحفاظ على الترتيب والتكرارات.'}
@@ -625,17 +575,6 @@ export default function TextTaskClassifier() {
           <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></b>
         </button>
 
-        {result && (
-          <button
-            type="button"
-            className="w-cta w-cta-secondary"
-            onClick={download}
-            disabled={downloading}
-          >
-            {downloading ? 'بيجهز الملف…' : 'تحميل المهام المصنفة'}
-            <b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" /></svg></b>
-          </button>
-        )}
       </div>
 
       {result && (
@@ -647,165 +586,102 @@ export default function TextTaskClassifier() {
         </div>
       )}
 
-      <section className="w-text-learning" aria-label="ذاكرة التصحيحات المحلية">
-        <div className="w-text-learning-heading">
-          <div>
-            <strong>علّم Work Helper تصنيف المهمة</strong>
-            <span>اكتب اسم المهمة، ثم أجب عن خمسة أسئلة منفصلة. راجع إجاباتك قبل الحفظ.</span>
+      {result && originalResult && (
+        <section className="w-text-review" aria-label="مراجعة نتائج تصنيف المهام">
+          <div className="w-text-review-heading">
+            <div>
+              <strong>راجع كل التصنيفات وعدّل الجدول مباشرة</strong>
+              <span>كل الصفوف متاحة للمراجعة. اسم المهمة ثابت، وخانات التصنيف الخمس قابلة للتحرير. «نوع الحدث» يظل فارغًا دائمًا.</span>
+            </div>
+            <span className="w-text-memory-count">{corrections.length.toLocaleString('ar-EG')} تصحيح محفوظ على GitHub</span>
           </div>
-          <span className="w-text-memory-count">{corrections.length.toLocaleString('ar-EG')} تصحيح محفوظ</span>
-        </div>
 
-        {correctionStage === 'task' && (
-          <>
-            <label className="w-text-learning-label" htmlFor="correction-task-search">الخطوة الأولى: اكتب اسم المهمة</label>
+          <div className="w-text-github-token">
+            <label htmlFor="github-corrections-token">GitHub Fine-grained Token للحفظ على main</label>
             <input
-              id="correction-task-search"
-              className="w-text-learning-input"
-              value={correctionTaskQuery}
-              onChange={(event) => {
-                setCorrectionTaskQuery(event.target.value);
-                setMemoryNotice('');
-              }}
-              placeholder="اكتب اسم المهمة كاملًا أو الصقه هنا…"
-              dir="rtl"
-            />
-            {taskMatches.length > 0 && (
-              <div className="w-text-learning-options">
-                {taskMatches.map((row) => (
-                  <button
-                    type="button"
-                    key={taskCorrectionKey(row.taskName)}
-                    className="w-text-learning-option"
-                    onClick={() => startCorrection(row.taskName)}
-                  >
-                    <span>{row.taskName}</span>
-                    <small>{row.status === 'matched' ? 'مصنف حاليًا' : row.status === 'review' ? 'يحتاج مراجعة' : 'لم يجد تصنيفًا'}</small>
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="w-text-learning-actions">
-              <button
-                type="button"
-                className="w-text-learning-primary"
-                disabled={!correctionTaskQuery.trim() || !taxonomy?.length}
-                onClick={() => startCorrection(correctionTaskQuery)}
-              >ابدأ تعليم هذه المهمة</button>
-            </div>
-            {!taxonomy?.length && <p className="w-text-learning-empty">انتظر حتى يصبح ملف التصنيفات المرجعي جاهزًا.</p>}
-          </>
-        )}
-
-        {correctionStage === 'fields' && currentCorrectionField && selectedCorrectionTask && (
-          <>
-            <div className="w-text-learning-progress">
-              <div>
-                <strong>السؤال {correctionStep + 1} من {CORRECTION_FIELDS.length}</strong>
-                <span>{Math.round(((correctionStep + 1) / CORRECTION_FIELDS.length) * 100)}%</span>
-              </div>
-              <span className="w-text-learning-progress-track">
-                <span style={{ width: (((correctionStep + 1) / CORRECTION_FIELDS.length) * 100) + '%' }} />
-              </span>
-            </div>
-
-            <div className="w-text-selected-task">
-              <span>المهمة التي تتعلمها الأداة</span>
-              <strong>{selectedCorrectionTask}</strong>
-            </div>
-
-            <label className="w-text-learning-label" htmlFor="correction-field-answer">
-              {currentCorrectionField.question}
-            </label>
-            <input
-              id="correction-field-answer"
-              className="w-text-learning-input"
-              value={correctionClassQuery}
-              onChange={(event) => setCorrectionClassQuery(event.target.value)}
-              placeholder={'اكتب ' + currentCorrectionField.label + ' الصحيح…'}
-              dir="rtl"
+              id="github-corrections-token"
+              type="password"
               autoComplete="off"
+              spellCheck={false}
+              value={githubToken}
+              onChange={(event) => setGithubToken(event.target.value)}
+              placeholder="الصق Token هنا — لا يُحفظ بعد إغلاق الصفحة"
+              dir="ltr"
             />
+            <p>
+              أنشئ Token بصلاحية Actions: Read and write لهذا المستودع فقط. سيبقى في ذاكرة الصفحة أثناء الجلسة ولا يُكتب في الملفات أو تخزين المتصفح.
+              {' '}
+              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">إنشاء Fine-grained Token</a>
+            </p>
+          </div>
 
-            {correctionChoices.length > 0 && (
-              <div className="w-text-learning-suggestions">
-                <span>{correctionClassQuery.trim() ? 'اقتراحات من ملف التصنيفات' : 'قيم مستخدمة في ملف التصنيفات'}</span>
-                <div className="w-text-learning-options">
-                  {correctionChoices.map((item) => (
-                    <button
-                      type="button"
-                      key={item.key}
-                      className={'w-text-learning-option' + (normalizeAr(correctionClassQuery) === item.key ? ' selected' : '')}
-                      onClick={() => setCorrectionClassQuery(item.value)}
-                    >
-                      <strong>{item.value}</strong>
-                      <small>موجود في المرجع {item.count.toLocaleString('ar-EG')} مرة</small>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="w-text-review-toolbar">
+            <span>
+              تغيّر <b>{changeSummary.corrections.length.toLocaleString('ar-EG')}</b> مهمة و<b>{changeSummary.changedCellCount.toLocaleString('ar-EG')}</b> خلية عن التصنيف الأصلي.
+            </span>
+            <span>عرض {REVIEW_PAGE_SIZE} صفًا في كل صفحة لتجنب بطء الجدول مع الملفات الكبيرة.</span>
+          </div>
 
-            <p className="w-text-learning-empty">تقدر تختار اقتراحًا أو تكتب الإجابة بنفسك. لو الحقل لا ينطبق، استخدم «اتركه فارغًا».</p>
-            <div className="w-text-learning-actions">
-              <button type="button" className="w-text-learning-back" onClick={goBackCorrection}>السابق</button>
-              <button
-                type="button"
-                className="w-text-learning-primary"
-                disabled={!correctionClassQuery.trim()}
-                onClick={() => acceptCorrectionField()}
-              >اعتماد الإجابة والانتقال للسؤال التالي</button>
-              <button type="button" className="w-text-learning-skip" onClick={() => acceptCorrectionField('')}>اتركه فارغًا</button>
-              <button type="button" className="w-text-learning-cancel" onClick={cancelCorrection}>إلغاء التعليم</button>
-            </div>
-          </>
-        )}
+          <div className="w-text-review-table-wrap">
+            <table className="w-text-review-table">
+              <thead>
+                <tr>
+                  <th>اسم المهمة</th>
+                  {EDITABLE_FIELDS.map((field) => <th key={field.key}>{field.label}</th>)}
+                  <th>نوع الحدث</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map((row, pageIndex) => {
+                  const rowIndex = reviewPage * REVIEW_PAGE_SIZE + pageIndex;
+                  return (
+                    <tr key={rowIndex}>
+                      <td className="w-text-review-task">{row.taskName}</td>
+                      {EDITABLE_FIELDS.map((field) => {
+                        const changed = originalResult.rows[rowIndex]?.[field.key] !== row[field.key];
+                        return (
+                          <td key={field.key}>
+                            <input
+                              className={'w-text-review-cell' + (changed ? ' changed' : '')}
+                              aria-label={field.label + ' — ' + row.taskName}
+                              value={row[field.key]}
+                              onChange={(event) => updateReviewCell(rowIndex, field.key, event.target.value)}
+                              dir="rtl"
+                            />
+                          </td>
+                        );
+                      })}
+                      <td className="w-text-review-event">{''}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-        {correctionStage === 'review' && selectedCorrectionTask && (
-          <>
-            <div className="w-text-learning-review-title">
-              <strong>راجع التصنيف قبل الحفظ</strong>
-              <span>لن تُحفظ أي إجابة إلا بعد ضغط زر التأكيد.</span>
-            </div>
-            <div className="w-text-learning-review-task">
-              <span>اسم المهمة</span>
-              <strong>{selectedCorrectionTask}</strong>
-            </div>
-            <div className="w-text-learning-review-list">
-              {CORRECTION_FIELDS.map((field, index) => (
-                <div className="w-text-learning-review-row" key={field.key}>
-                  <div>
-                    <span>{field.label}</span>
-                    <strong>{correctionDraft[field.key] || '— حقل فارغ —'}</strong>
-                  </div>
-                  <button type="button" onClick={() => editCorrectionField(index)}>تعديل</button>
-                </div>
-              ))}
-              <div className="w-text-learning-review-row">
-                <div>
-                  <span>نوع الحدث</span>
-                  <strong>فارغ دائمًا حسب تنسيق الملف</strong>
-                </div>
-              </div>
-            </div>
-            <div className="w-text-learning-actions">
-              <button type="button" className="w-text-learning-back" onClick={goBackCorrection}>رجوع</button>
-              <button type="button" className="w-text-learning-primary" disabled={savingCorrection} onClick={() => void confirmCorrection()}>
-                {savingCorrection ? 'جارٍ حفظ التصحيح…' : 'تأكيد وحفظ التصنيف'}
-              </button>
-              <button type="button" className="w-text-learning-cancel" disabled={savingCorrection} onClick={cancelCorrection}>إلغاء</button>
-            </div>
-          </>
-        )}
+          <div className="w-text-review-pagination">
+            <button type="button" disabled={reviewPage <= 0} onClick={() => setReviewPage((page) => Math.max(0, page - 1))}>الصفحة السابقة</button>
+            <span>صفحة {Math.min(reviewPage + 1, pageCount).toLocaleString('ar-EG')} من {pageCount.toLocaleString('ar-EG')}</span>
+            <button type="button" disabled={reviewPage + 1 >= pageCount} onClick={() => setReviewPage((page) => Math.min(pageCount - 1, page + 1))}>الصفحة التالية</button>
+          </div>
 
-        <div className="w-text-learning-footer">
-          <span>التصحيحات محفوظة في متصفحك فقط، ولا تُرسل إلى أي خدمة سحابية.</span>
-          {corrections.length > 0 && correctionStage === 'task' && (
-            <button type="button" onClick={() => void clearMemory()}>مسح الذاكرة المحلية</button>
+          <div className="w-text-review-actions">
+            <button
+              type="button"
+              className="w-cta"
+              onClick={() => void confirmReview()}
+              disabled={savingCorrections || downloading || Boolean(changeSummary.conflicts.length)}
+            >
+              {savingCorrections ? 'جارٍ حفظ التصحيحات على GitHub…' : downloading ? 'بيجهز ملف Excel…' : 'تأكيد التصنيفات وحفظ التعديلات وتحميل Excel'}
+            </button>
+          </div>
+          {memoryNotice && <p className="w-text-learning-notice" role="status">{memoryNotice}</p>}
+          {changeSummary.conflicts.length > 0 && (
+            <p className="w-text-error" role="alert">هناك تصنيفات متعارضة لاسم المهمة نفسه. وحّد الصفوف المتكررة قبل التأكيد.</p>
           )}
-        </div>
-        {memoryNotice && <p className="w-text-learning-notice" role="status">{memoryNotice}</p>}
-      </section>
+          <p className="w-text-review-footnote">التصحيحات تُقرأ من GitHub وتُحفظ على فرع main عبر GitHub Actions. ملف التصحيحات عام لأن المستودع Public. لا تُرسل أسماء المهام إلى خدمة خارجية للتصنيف؛ الحفظ ينقل فقط الصفوف التي عدّلتها إلى مستودعك.</p>
+        </section>
+      )}
 
       {error && <p className="w-text-error" role="alert">{error}</p>}
       {result?.warnings?.map((warning, index) => (

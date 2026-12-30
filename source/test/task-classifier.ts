@@ -6,6 +6,7 @@ import { classifyTasksWithEmbeddings } from '../src/tools/task-classifier/semant
 import { normalizeAr } from '../src/lib/normalize';
 import {
   applyTaskCorrections,
+  buildTaskCorrections,
   taskCorrectionKey,
   type StoredTaskCorrection,
 } from '../src/tools/task-classifier/corrections';
@@ -84,6 +85,28 @@ assert.equal(afterLearning.rows[2].status, 'unmatched');
 assert.equal(afterLearning.matched, 2);
 assert.equal(afterLearning.unmatched, 1);
 console.log('Local correction memory checks passed.');
+
+const originalForDiff = classifyTasks(
+  ['تسليم معونات غذائية للأسر المتضررة', 'صيانة كوبري الطريق'],
+  parsed.records,
+);
+const editedForDiff: typeof originalForDiff = {
+  ...originalForDiff,
+  rows: originalForDiff.rows.map((row, index) => index === 0
+    ? { ...row, activityType: 'توزيع مساعدات غذائية — تصحيح بشري' }
+    : row),
+};
+const detectedDiff = buildTaskCorrections(originalForDiff, editedForDiff);
+assert.equal(detectedDiff.corrections.length, 1, 'only rows with edited cells should become learning records');
+assert.equal(detectedDiff.changedCellCount, 1, 'only the edited cell should be counted');
+assert.deepEqual(detectedDiff.corrections[0].changedFields, ['activityType']);
+assert.equal(
+  applyTaskCorrections(originalForDiff, detectedDiff.corrections).rows[0].activityType,
+  'توزيع مساعدات غذائية — تصحيح بشري',
+  'a committed correction should override future automated guesses',
+);
+assert.equal(buildTaskCorrections(originalForDiff, originalForDiff).corrections.length, 0);
+
 
 
 
