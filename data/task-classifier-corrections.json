@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": 1798675650687,
+  "updatedAt": 1798737228298,
   "corrections": [
     {
       "key": "تدريب فريق الاعلام الفرع الاسكندريه",
@@ -96,6 +96,24 @@
       "updatedAt": 1798675634673,
       "changedFields": [
         "typeName"
+      ]
+    },
+    {
+      "key": "توزيع هدايا بمناسبه راس السنه مجمع سوتر الاسكندريه",
+      "taskName": "استمارة مهمة توزيع هدايا بمناسبة رأس السنه - مجمع سوتر - الأسكندرية",
+      "record": {
+        "matchPhrase": "استمارة مهمة توزيع هدايا بمناسبة رأس السنه - مجمع سوتر - الأسكندرية",
+        "activityClassification": "مساعدات",
+        "activityType": "توزيع",
+        "activityDetails": "هدايا",
+        "type": "إستجابة",
+        "typeName": "محلية"
+      },
+      "updatedAt": 1798737216013,
+      "changedFields": [
+        "activityClassification",
+        "activityType",
+        "activityDetails"
       ]
     },
     {
